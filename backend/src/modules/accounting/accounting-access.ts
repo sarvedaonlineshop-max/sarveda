@@ -1,13 +1,8 @@
 /**
- * Staff allowed to use Accounting admin APIs during UAT.
+ * Staff allowed to use Accounting admin APIs.
  * Optional override: ACCOUNTING_ADMIN_EMAILS=comma,separated,emails
  */
-export const ACCOUNTING_ALLOWED_EMAILS = [
-  "arjun@sarveda.com",
-  "partha@sarveda.com",
-  "accounts@sarveda.com",
-  "deepak@sarveda.com"
-] as const;
+export const ACCOUNTING_ALLOWED_EMAILS = ["partha@sarveda.com"] as const;
 
 function parseAllowListFromEnv(): string[] | null {
   const raw = (process.env.ACCOUNTING_ADMIN_EMAILS ?? "").trim();

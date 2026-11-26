@@ -1,10 +1,5 @@
-/** Staff allowed to see / use Accounting (Books) admin UI + APIs during UAT. */
-export const ACCOUNTING_ALLOWED_EMAILS = [
-  "arjun@sarveda.com",
-  "partha@sarveda.com",
-  "accounts@sarveda.com",
-  "deepak@sarveda.com"
-] as const;
+/** Staff allowed to see / use Accounting (Books) admin UI. */
+export const ACCOUNTING_ALLOWED_EMAILS = ["partha@sarveda.com"] as const;
 
 function parseAllowListFromEnv(): string[] | null {
   const raw = (process.env.ACCOUNTING_ADMIN_EMAILS ?? process.env.NEXT_PUBLIC_ACCOUNTING_ADMIN_EMAILS ?? "")
