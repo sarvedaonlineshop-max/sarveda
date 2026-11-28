@@ -506,12 +506,14 @@ export async function wooProductAnalytics(req: Request, res: Response, next: Nex
 export const adminNotificationPrefsSchema = z.object({
   orderNotifications: z.boolean().optional(),
   chatNotifications: z.boolean().optional(),
-  quoteNotifications: z.boolean().optional()
+  quoteNotifications: z.boolean().optional(),
+  taskNotifications: z.boolean().optional()
 }).refine(
   (body) =>
     body.orderNotifications !== undefined ||
     body.chatNotifications !== undefined ||
-    body.quoteNotifications !== undefined,
+    body.quoteNotifications !== undefined ||
+    body.taskNotifications !== undefined,
   { message: "No preferences to update" }
 );
 
@@ -527,7 +529,8 @@ export async function getAdminNotificationPreferences(req: Request, res: Respons
       select: {
         adminOrderNotificationsEnabled: true,
         adminChatNotificationsEnabled: true,
-        adminQuoteNotificationsEnabled: true
+        adminQuoteNotificationsEnabled: true,
+        adminTaskNotificationsEnabled: true
       }
     });
     res.json({
@@ -535,7 +538,8 @@ export async function getAdminNotificationPreferences(req: Request, res: Respons
       data: {
         orderNotifications: user?.adminOrderNotificationsEnabled ?? true,
         chatNotifications: user?.adminChatNotificationsEnabled ?? true,
-        quoteNotifications: user?.adminQuoteNotificationsEnabled ?? true
+        quoteNotifications: user?.adminQuoteNotificationsEnabled ?? true,
+        taskNotifications: user?.adminTaskNotificationsEnabled ?? true
       }
     });
   } catch (err) {
@@ -562,12 +566,16 @@ export async function patchAdminNotificationPreferences(req: Request, res: Respo
           : {}),
         ...(body.quoteNotifications !== undefined
           ? { adminQuoteNotificationsEnabled: body.quoteNotifications }
+          : {}),
+        ...(body.taskNotifications !== undefined
+          ? { adminTaskNotificationsEnabled: body.taskNotifications }
           : {})
       },
       select: {
         adminOrderNotificationsEnabled: true,
         adminChatNotificationsEnabled: true,
-        adminQuoteNotificationsEnabled: true
+        adminQuoteNotificationsEnabled: true,
+        adminTaskNotificationsEnabled: true
       }
     });
     res.json({
@@ -575,7 +583,8 @@ export async function patchAdminNotificationPreferences(req: Request, res: Respo
       data: {
         orderNotifications: user.adminOrderNotificationsEnabled,
         chatNotifications: user.adminChatNotificationsEnabled,
-        quoteNotifications: user.adminQuoteNotificationsEnabled
+        quoteNotifications: user.adminQuoteNotificationsEnabled,
+        taskNotifications: user.adminTaskNotificationsEnabled
       }
     });
   } catch (err) {

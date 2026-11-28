@@ -1540,6 +1540,15 @@ export default function TasksApp({
     window.setTimeout(scrollChatToBottom, 200);
   }, [loadDashboard, loadDetail, loadMyAssignments, loadMyTasks, loadNotifications, markTaskRead, writeHistory]);
 
+  const openedTaskFromUrl = useRef(false);
+  useEffect(() => {
+    if (!embedInAdmin || !token || initialView === "profile" || openedTaskFromUrl.current) return;
+    const taskId = new URLSearchParams(window.location.search).get("task");
+    if (!taskId) return;
+    openedTaskFromUrl.current = true;
+    void openTaskDetail(taskId, "home");
+  }, [embedInAdmin, initialView, openTaskDetail, token]);
+
   const loadSubtaskPanel = useCallback(async (id:string) => {
     const tk = token; if (!tk) return;
     setSubtaskLoading(true);

@@ -91,6 +91,7 @@ function adminDeepLink(data: Record<string, string>): string {
   if (data.chatId) return `${base}/admin/chats/${data.chatId}`;
   if (data.orderId) return `${base}/admin/orders/${data.orderId}`;
   if (data.orderNumber) return `${base}/admin/orders`;
+  if (data.taskId) return `${base}/admin/tasks?task=${encodeURIComponent(data.taskId)}`;
   return `${base}/admin`;
 }
 
@@ -253,36 +254,55 @@ export async function sendPushToEmails(
   body: string,
   data: { taskId: string; type: string }
 ): Promise<number> {
-  const list = Array.from(emails);
+  const list = [
+    ...new Set(
+      Array.from(emails)
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean)
+    )
+  ];
   if (list.length === 0) return 0;
+  if (!isFirebaseConfigured()) {
+    logger.warn("fcm_task_skip_not_configured", { title });
+    return 0;
+  }
 
   const users = await prisma.user.findMany({
     where: {
-      email: { in: list },
-      fcmToken: { not: null },
-      pushNotificationsEnabled: true
+      email: { in: list, mode: "insensitive" },
+      deletedAt: null,
+      pushNotificationsEnabled: true,
+      adminTaskNotificationsEnabled: true,
+      OR: [{ fcmToken: { not: null } }, { fcmWebToken: { not: null } }]
     },
-    select: { email: true, fcmToken: true }
+    select: { email: true, fcmToken: true, fcmWebToken: true }
   });
 
   if (users.length === 0) {
-    logger.warn("fcm_no_tokens_for_emails", { emails: list });
+    logger.warn("fcm_no_tokens_for_emails", { emails: list, title });
     return 0;
   }
 
   let sent = 0;
   for (const user of users) {
-    if (user.fcmToken) {
+    const mobile = user.fcmToken?.trim() || "";
+    const web = user.fcmWebToken?.trim() || "";
+    if (mobile) {
+      const ok = await sendPushNotification(mobile, title, body, data, { platform: "android" });
+      if (ok) sent += 1;
+    }
+    if (web && web !== mobile) {
       const ok = await sendPushNotification(
-        user.fcmToken,
+        web,
         title,
         body,
-        data,
-        { platform: "android" }
+        { ...data, audience: "admin" },
+        { platform: "web" }
       );
       if (ok) sent += 1;
     }
   }
+  logger.info("fcm_task_push_done", { title, sent, candidates: users.length });
   return sent;
 }
 

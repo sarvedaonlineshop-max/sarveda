@@ -45,7 +45,8 @@ function resolveAdminUrl(rawData) {
     merged.link,
     merged.click_action,
     merged.chatId ? `/admin/chats/${merged.chatId}` : "",
-    merged.orderId ? `/admin/orders/${merged.orderId}` : ""
+    merged.orderId ? `/admin/orders/${merged.orderId}` : "",
+    merged.taskId ? `/admin/tasks?task=${encodeURIComponent(merged.taskId)}` : ""
   ].filter((v) => typeof v === "string" && v.trim());
 
   const raw = candidates[0] || "/admin";
@@ -75,7 +76,7 @@ if (firebaseConfig) {
       icon: "/icons/icon-192.png?v=sarveda-app-icon-3",
       badge: "/icons/icon-192.png?v=sarveda-app-icon-3",
       data: { link, ...(payload.data || {}) },
-      tag: payload.data?.chatId || payload.data?.orderId || "sarveda-admin",
+      tag: payload.data?.chatId || payload.data?.orderId || payload.data?.taskId || "sarveda-admin",
       renotify: true
     });
   });

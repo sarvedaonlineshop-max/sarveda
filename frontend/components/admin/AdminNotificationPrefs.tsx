@@ -8,12 +8,22 @@ type Prefs = {
   orderNotifications: boolean;
   chatNotifications: boolean;
   quoteNotifications: boolean;
+  taskNotifications: boolean;
+};
+
+type PrefKey = keyof Prefs;
+
+const SAVING_KEY: Record<PrefKey, PrefKey> = {
+  orderNotifications: "orderNotifications",
+  chatNotifications: "chatNotifications",
+  quoteNotifications: "quoteNotifications",
+  taskNotifications: "taskNotifications"
 };
 
 export function AdminNotificationPrefs() {
   const [prefs, setPrefs] = useState<Prefs | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [saving, setSaving] = useState<"order" | "chat" | "quote" | null>(null);
+  const [saving, setSaving] = useState<PrefKey | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,7 +49,7 @@ export function AdminNotificationPrefs() {
   async function toggle(key: keyof Prefs) {
     if (!prefs || saving) return;
     const next = !prefs[key];
-    setSaving(key === "orderNotifications" ? "order" : key === "chatNotifications" ? "chat" : "quote");
+    setSaving(SAVING_KEY[key]);
     setError(null);
     setPrefs({ ...prefs, [key]: next });
     try {
@@ -80,22 +90,29 @@ export function AdminNotificationPrefs() {
         label="Order notifications"
         detail="New paid orders, today’s sales, and refunds"
         checked={prefs?.orderNotifications ?? true}
-        disabled={!prefs || saving === "order"}
+        disabled={!prefs || saving === "orderNotifications"}
         onChange={() => void toggle("orderNotifications")}
       />
       <ToggleRow
         label="Chat notifications"
         detail="New chats and customer replies"
         checked={prefs?.chatNotifications ?? true}
-        disabled={!prefs || saving === "chat"}
+        disabled={!prefs || saving === "chatNotifications"}
         onChange={() => void toggle("chatNotifications")}
       />
       <ToggleRow
         label="Quotation notifications"
         detail="WhatsApp and browser alerts when a quotation is submitted for approval"
         checked={prefs?.quoteNotifications ?? true}
-        disabled={!prefs || saving === "quote"}
+        disabled={!prefs || saving === "quoteNotifications"}
         onChange={() => void toggle("quoteNotifications")}
+      />
+      <ToggleRow
+        label="Task notifications"
+        detail="Assignments, updates, and deadlines on this phone"
+        checked={prefs?.taskNotifications ?? true}
+        disabled={!prefs || saving === "taskNotifications"}
+        onChange={() => void toggle("taskNotifications")}
       />
       {error ? (
         <p style={{ fontSize: "12px", color: "#dc2626", marginTop: "8px" }} role="alert">

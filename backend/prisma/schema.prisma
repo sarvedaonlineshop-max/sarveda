@@ -51,6 +51,8 @@ model User {
   adminChatNotificationsEnabled  Boolean             @default(true)
   /// WhatsApp and browser alerts when a quotation is submitted for approval.
   adminQuoteNotificationsEnabled Boolean             @default(true)
+  /// Task assignment and deadline alerts on the phone browser and the task app.
+  adminTaskNotificationsEnabled Boolean              @default(true)
   blogComments              BlogComment[]
   accountClosureRequests    AccountClosureRequest[]
   accountClosureApprovals   AccountClosureApproval[]

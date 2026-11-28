@@ -121,7 +121,7 @@ async function registerMessagingWorker(
     projectId: config.projectId,
     messagingSenderId: config.messagingSenderId,
     appId: config.appId,
-    v: "5"
+    v: "6"
   });
   const registration = await withTimeout(
     navigator.serviceWorker.register(`/firebase-messaging-sw.js?${params.toString()}`, {
