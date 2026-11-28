@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { CartLineQuantity } from "@/components/cart/CartLineQuantity";
 import { cartLineKey, type CartApiItem } from "@/lib/cart-api";
-import { formatCartLineMoney, formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatCartMoney } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
 
@@ -61,7 +61,7 @@ export function CartCheckoutSidebar({ mode, className = "" }: Props) {
           Subtotal ({count} {count === 1 ? "item" : "items"})
         </p>
         <p className="mt-1 font-sans text-2xl font-semibold tabular-nums tracking-tight text-brand-ink">
-          {pricingMessage ? "—" : formatMinorFromPaise(subtotalInPaise, currency)}
+          {pricingMessage ? "—" : formatCartMoney(subtotalInPaise, currency)}
         </p>
         {pricingMessage ? (
           <p className="mt-3 text-sm leading-snug text-amber-900">{pricingMessage}</p>

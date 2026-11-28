@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { SlideDrawer } from "@/components/ui/SlideDrawer";
 import { cartLineKey, cartRemove, cartUpdate, type CartApiItem } from "@/lib/cart-api";
-import { formatCartLineMoney, formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatCartMoney } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
 
@@ -79,7 +79,7 @@ export function CartDrawer({ open, onClose }: Props) {
             <div className="flex items-center justify-between text-sm text-stone-600">
               <span>Subtotal</span>
               <span className="font-serif text-xl font-semibold text-amber-800">
-                {pricingMessage ? "—" : formatMinorFromPaise(subtotalInPaise, currency)}
+                {pricingMessage ? "—" : formatCartMoney(subtotalInPaise, currency)}
               </span>
             </div>
             {pricingMessage ? (

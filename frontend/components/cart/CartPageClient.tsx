@@ -6,7 +6,7 @@ import Link from "next/link";
 import { CartCheckoutSidebar } from "@/components/cart/CartCheckoutSidebar";
 import { CartLineQuantity } from "@/components/cart/CartLineQuantity";
 import { cartLineKey } from "@/lib/cart-api";
-import { formatCartLineMoney, formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatCartMoney } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
 
@@ -127,7 +127,7 @@ export function CartPageClient() {
       <div className="mt-6 border-t border-brand-cream-dark bg-brand-cream p-4 lg:hidden">
         <p className="text-sm text-brand-muted">{itemCount} items</p>
         <p className="font-sans text-2xl font-semibold tabular-nums text-brand-ink">
-          {pricingMessage ? "—" : formatMinorFromPaise(subtotalInPaise, currency)}
+          {pricingMessage ? "—" : formatCartMoney(subtotalInPaise, currency)}
         </p>
         {pricingMessage ? (
           <p className="mt-3 text-sm leading-snug text-amber-900">{pricingMessage}</p>

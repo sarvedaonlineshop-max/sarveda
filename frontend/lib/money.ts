@@ -34,13 +34,19 @@ export function formatMinorFromPaise(paise: number | null | undefined, currency:
   }
 }
 
+/** Cart and checkout display. USD is written out so `$` is not read as a local dollar. */
+export function formatCartMoney(minor: number | null | undefined, currency: string | null | undefined): string {
+  if ((currency ?? "INR").toUpperCase() === "USD") return formatUsdAmount(minor);
+  return formatMinorFromPaise(minor, currency);
+}
+
 export function formatCartLineMoney(
   line: { unitPriceInPaise: number; priceUnavailable?: boolean },
   currency: string,
   quantity = 1
 ): string {
   if (line.priceUnavailable) return "India only";
-  return formatMinorFromPaise(line.unitPriceInPaise * quantity, currency);
+  return formatCartMoney(line.unitPriceInPaise * quantity, currency);
 }
 
 export function discountPercentOff(mrpInPaise: number, saleInPaise: number): number | null {
