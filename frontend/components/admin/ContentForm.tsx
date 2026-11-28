@@ -629,7 +629,7 @@ export function ContentForm({ type, itemId }: Props) {
                     className={inputClass}
                   />
                 </Field>
-                <Field label="Price (USD, optional)">
+                <Field label="Price (USD, for customers outside India)">
                   <input
                     type="text"
                     inputMode="decimal"
@@ -641,11 +641,14 @@ export function ContentForm({ type, itemId }: Props) {
                         priceUsd: sanitizeNonNegativeInput(e.target.value)
                       }))
                     }
-                    placeholder="Optional"
+                    placeholder="e.g. 299"
                     className={inputClass}
                   />
                 </Field>
               </div>
+              <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
+                Customers outside India pay this dollar amount. If it is empty, they see the India price and can enquire, but they cannot pay online. The rupee price is never charged as dollars.
+              </p>
 
               <Field label="How can people join?">
                 <select

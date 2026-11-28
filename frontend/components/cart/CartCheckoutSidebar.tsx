@@ -5,7 +5,7 @@ import Link from "next/link";
 
 import { CartLineQuantity } from "@/components/cart/CartLineQuantity";
 import { cartLineKey, type CartApiItem } from "@/lib/cart-api";
-import { formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatMinorFromPaise } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
 
@@ -24,7 +24,7 @@ function CompactLine({ line, currency }: { line: CartApiItem; currency: string }
   return (
     <li className="border-b border-stone-100 py-2.5 last:border-0">
       <p className="font-sans text-sm font-semibold tabular-nums leading-tight text-brand-forest">
-        {formatMinorFromPaise(line.unitPriceInPaise, currency)}
+        {formatCartLineMoney(line, currency)}
       </p>
       <div className="mt-1.5 flex gap-2">
         <Link
@@ -47,7 +47,7 @@ function CompactLine({ line, currency }: { line: CartApiItem; currency: string }
 }
 
 export function CartCheckoutSidebar({ mode, className = "" }: Props) {
-  const { items, subtotalInPaise, itemCount, currency } = useCartData();
+  const { items, subtotalInPaise, itemCount, currency, pricingMessage } = useCartData();
 
   const count = itemCount > 0 ? itemCount : items.reduce((n, i) => n + i.quantity, 0);
   if (count === 0 && items.length === 0) return null;
@@ -61,15 +61,18 @@ export function CartCheckoutSidebar({ mode, className = "" }: Props) {
           Subtotal ({count} {count === 1 ? "item" : "items"})
         </p>
         <p className="mt-1 font-sans text-2xl font-semibold tabular-nums tracking-tight text-brand-ink">
-          {formatMinorFromPaise(subtotalInPaise, currency)}
+          {pricingMessage ? "—" : formatMinorFromPaise(subtotalInPaise, currency)}
         </p>
-
+        {pricingMessage ? (
+          <p className="mt-3 text-sm leading-snug text-amber-900">{pricingMessage}</p>
+        ) : (
         <Link
           href="/checkout"
           className="mt-4 flex min-h-[44px] w-full items-center justify-center rounded-full bg-brand-gold text-sm font-semibold text-brand-night shadow-sm transition-colors hover:bg-[#a37934]"
         >
           Proceed to Buy
         </Link>
+        )}
 
         {isRail ? (
           <Link

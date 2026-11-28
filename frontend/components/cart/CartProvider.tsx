@@ -43,6 +43,7 @@ type CartDataState = {
   currency: string;
   itemCount: number;
   isDigitalOnly: boolean;
+  pricingMessage: string | null;
   loading: boolean;
   error: string | null;
   refreshCart: (shippingCountry?: string, checkoutEmail?: string) => Promise<void>;
@@ -80,6 +81,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [currency, setCurrency] = useState("INR");
   const [itemCount, setItemCount] = useState(0);
   const [isDigitalOnly, setIsDigitalOnly] = useState(false);
+  const [pricingMessage, setPricingMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [mutatingVariantId, setMutatingVariantId] = useState<string | null>(null);
@@ -103,6 +105,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setCurrency(data.currency ?? "INR");
     setItemCount(data.itemCount ?? data.items.reduce((n, i) => n + i.quantity, 0));
     setIsDigitalOnly(Boolean(data.isDigitalOnly));
+    setPricingMessage(data.pricingMessage ?? null);
     setLoading(false);
     setError(null);
   }, []);
@@ -364,6 +367,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       currency,
       itemCount,
       isDigitalOnly,
+      pricingMessage,
       loading,
       error,
       refreshCart,
@@ -382,6 +386,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       currency,
       itemCount,
       isDigitalOnly,
+      pricingMessage,
       loading,
       error,
       refreshCart,

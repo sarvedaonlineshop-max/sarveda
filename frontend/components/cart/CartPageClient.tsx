@@ -6,7 +6,7 @@ import Link from "next/link";
 import { CartCheckoutSidebar } from "@/components/cart/CartCheckoutSidebar";
 import { CartLineQuantity } from "@/components/cart/CartLineQuantity";
 import { cartLineKey } from "@/lib/cart-api";
-import { formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatMinorFromPaise } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
 
@@ -19,7 +19,8 @@ function lineHref(line: { isDigital?: boolean; digitalOfferId?: string | null; v
 }
 
 export function CartPageClient() {
-  const { items, subtotalInPaise, itemCount, loading, removeLine, isCartMutating, currency } = useCartData();
+  const { items, subtotalInPaise, itemCount, loading, removeLine, isCartMutating, currency, pricingMessage } =
+    useCartData();
 
   if (loading && items.length === 0) {
     return (
@@ -104,12 +105,12 @@ export function CartPageClient() {
                   </div>
                   {line.variantLabel ? <p className="mt-0.5 text-xs text-brand-muted sm:text-sm">{line.variantLabel}</p> : null}
                   <p className="mt-1.5 font-sans text-sm font-semibold tabular-nums text-brand-forest sm:text-base">
-                    {formatMinorFromPaise(line.unitPriceInPaise, currency)}
+                    {formatCartLineMoney(line, currency)}
                   </p>
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
                     <CartLineQuantity line={line} size="md" />
                     <p className="text-sm font-semibold text-brand-ink sm:text-base">
-                      {formatMinorFromPaise(line.unitPriceInPaise * line.quantity, currency)}
+                      {formatCartLineMoney(line, currency, line.quantity)}
                     </p>
                   </div>
                 </div>
@@ -126,14 +127,18 @@ export function CartPageClient() {
       <div className="mt-6 border-t border-brand-cream-dark bg-brand-cream p-4 lg:hidden">
         <p className="text-sm text-brand-muted">{itemCount} items</p>
         <p className="font-sans text-2xl font-semibold tabular-nums text-brand-ink">
-          {formatMinorFromPaise(subtotalInPaise, currency)}
+          {pricingMessage ? "—" : formatMinorFromPaise(subtotalInPaise, currency)}
         </p>
+        {pricingMessage ? (
+          <p className="mt-3 text-sm leading-snug text-amber-900">{pricingMessage}</p>
+        ) : (
         <Link
           href="/checkout"
           className="mt-4 flex min-h-[52px] w-full items-center justify-center rounded-full bg-brand-gold text-base font-semibold text-brand-night transition-colors hover:bg-[#a37934]"
         >
           Proceed to Buy
         </Link>
+        )}
       </div>
     </div>
   );

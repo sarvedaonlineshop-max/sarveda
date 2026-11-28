@@ -13,6 +13,10 @@ import {
 
 import type { ZoneKey } from "../modules/shipping/types";
 
+/** Shown when a visitor outside India tries to pay a course that has no USD price. */
+export const DIGITAL_PRICE_UNAVAILABLE_MESSAGE =
+  "This price is for India. Online payment from other countries needs a USD price. Please enquire, or choose India if you are paying in rupees.";
+
 export const DIGITAL_CHECKOUT_SHELL_SLUG = "__digital-checkout__";
 export const DIGITAL_CHECKOUT_SHELL_NAME = "Digital checkout (internal)";
 
@@ -34,22 +38,36 @@ function buildSku(prefix: "COURSE" | "EVENT", entitySlug: string): string {
   return `${prefix}-${entitySlug.toUpperCase().replace(/[^A-Z0-9]/g, "-").slice(0, 36)}`;
 }
 
-/** Sale price in minor units for the pricing zone (paise / USD cents; GBP falls back to INR). */
+/**
+ * Sale price in minor units for the pricing zone.
+ * India uses rupees. Every other country uses the USD price only.
+ * A missing USD price returns null — never the rupee amount restated as dollars or pounds.
+ */
 export function priceForDigitalOffer(
   offer: Pick<DigitalCheckoutOffer, "saleInPaise" | "saleUsdCents">,
   zone: ZoneKey
-): number {
-  switch (zone) {
-    case "IN":
-      return offer.saleInPaise;
-    case "GB":
-      return offer.saleInPaise;
-    case "US":
-    case "OTHER":
-      return offer.saleUsdCents ?? offer.saleInPaise;
-    default:
-      return offer.saleInPaise;
+): number | null {
+  if (zone === "IN") {
+    return offer.saleInPaise > 0 ? offer.saleInPaise : null;
   }
+  return offer.saleUsdCents != null && offer.saleUsdCents > 0 ? offer.saleUsdCents : null;
+}
+
+export function requireDigitalOfferPrice(
+  offer: Pick<DigitalCheckoutOffer, "saleInPaise" | "saleUsdCents">,
+  zone: ZoneKey
+): number {
+  const price = priceForDigitalOffer(offer, zone);
+  if (price == null) {
+    const e = new Error(DIGITAL_PRICE_UNAVAILABLE_MESSAGE) as Error & {
+      statusCode: number;
+      code: string;
+    };
+    e.statusCode = 400;
+    e.code = "DIGITAL_PRICE_UNAVAILABLE";
+    throw e;
+  }
+  return price;
 }
 
 export function assertDigitalOfferPurchasable(

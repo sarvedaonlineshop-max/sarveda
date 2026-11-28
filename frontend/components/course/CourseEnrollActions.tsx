@@ -7,7 +7,8 @@ import { useEffect, useState } from "react";
 import { cartAddDigital } from "@/lib/cart-api";
 import { submitCourseEnquiry } from "@/lib/course-enquiry";
 import { buildCourseEnquiryMessage, buildEnquiryWhatsAppUrl } from "@/lib/enquiry";
-import { formatINRFromPaise } from "@/lib/money";
+import { coursePriceForZone } from "@/lib/course-price";
+import { usePricingZone } from "@/hooks/usePricingZone";
 import type { EnrollableItem } from "@/lib/enrollable";
 import { absoluteUrl } from "@/lib/site";
 import { useEnquiryAntiSpam } from "@/components/enquiries/useEnquiryAntiSpam";
@@ -40,12 +41,12 @@ export function CourseEnrollActions({
   const { honeypot, turnstile, antiSpamPayload, resetTurnstile, turnstileReady } =
     useEnquiryAntiSpam();
 
+  const zone = usePricingZone();
+  const priceQuote = coursePriceForZone(course, zone);
   const courseUrl = absoluteUrl(`/${pathPrefix}/${course.slug}`);
   const resolvedPayLabel =
     payLabel ??
-    (course.priceInPaise > 0
-      ? `Pay and Enroll ${formatINRFromPaise(course.priceInPaise)} only`
-      : "Pay and Enroll");
+    (priceQuote.canPay ? `Pay and Enroll ${priceQuote.amountLabel} only` : "Pay and Enroll");
 
   useEffect(() => {
     setEnquiryMessage(buildCourseEnquiryMessage(course.title));
@@ -53,7 +54,7 @@ export function CourseEnrollActions({
   const showPay =
     !registrationClosed &&
     (course.enrollmentMode === "CHECKOUT" || course.enrollmentMode === "BOTH") &&
-    course.priceInPaise > 0;
+    priceQuote.canPay;
   const showEnquire =
     !registrationClosed &&
     (course.enrollmentMode === "ENQUIRY" || course.enrollmentMode === "BOTH" || !showPay);
@@ -153,8 +154,12 @@ export function CourseEnrollActions({
         <>
           {!embedded && course.priceInPaise > 0 ? (
             <p className="font-sans text-2xl font-semibold tabular-nums tracking-tight text-stone-900">
-              {formatINRFromPaise(course.priceInPaise)}
-              <span className="ml-2 text-sm font-normal text-stone-500">GST inclusive</span>
+              {priceQuote.amountLabel}
+              {priceQuote.detail ? (
+                <span className="mt-1 block text-sm font-normal leading-snug text-stone-500">
+                  {priceQuote.detail}
+                </span>
+              ) : null}
             </p>
           ) : !embedded ? (
             <p className="font-sans text-xl font-semibold text-stone-900">Enquire for pricing</p>

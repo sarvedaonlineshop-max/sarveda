@@ -39,7 +39,7 @@ import * as shiprocket from "../shipping/shiprocket";
 import { shippingEnv } from "../../config/env";
 import { unitMinorForZone } from "../../utils/variantPricing";
 import { isDigitalCartLine, isDigitalOnlyCart } from "../../utils/digitalCart";
-import { priceForDigitalOffer } from "../../utils/digital-checkout-offer";
+import { requireDigitalOfferPrice } from "../../utils/digital-checkout-offer";
 import { createOrderAttributionInTx } from "../attribution/persist";
 import type { CreateOrderBody } from "./schemas";
 
@@ -403,7 +403,7 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
   let subtotalMinor = 0;
   for (const row of lines) {
     if (row.digitalOffer) {
-      subtotalMinor += priceForDigitalOffer(row.digitalOffer, zone) * row.quantity;
+      subtotalMinor += requireDigitalOfferPrice(row.digitalOffer, zone) * row.quantity;
       continue;
     }
     if (!row.variant) continue;
@@ -456,7 +456,15 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
   }
   const taxInPaise = 0;
   const grandTotalInPaise = subtotalMinor - discountInPaise + shippingInPaise + taxInPaise;
-  const orderCurrency = currencyForZone(zone);
+  if (!digitalOnly && zone === "GB" && lines.some((row) => row.digitalOffer)) {
+    const e = new Error(
+      "This course is billed in dollars and cannot be checked out with UK products. Remove one and pay for the course on its own."
+    ) as Error & { statusCode: number; code: string };
+    e.statusCode = 400;
+    e.code = "DIGITAL_CURRENCY_MISMATCH";
+    throw e;
+  }
+  const orderCurrency = digitalOnly && zone !== "IN" ? "USD" : currencyForZone(zone);
 
   if (grandTotalInPaise < 1) {
     const e = new Error("Invalid order total") as Error & { statusCode: number; code: string };
@@ -567,7 +575,7 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
     for (const row of lines) {
       if (row.digitalOfferId && row.digitalOffer) {
         const offer = row.digitalOffer;
-        const unit = priceForDigitalOffer(offer, zone);
+        const unit = requireDigitalOfferPrice(offer, zone);
         const lineTotal = unit * row.quantity;
         await tx.orderItem.create({
           data: {

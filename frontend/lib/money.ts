@@ -23,6 +23,15 @@ export function formatMinorFromPaise(paise: number | null | undefined, currency:
   }
 }
 
+export function formatCartLineMoney(
+  line: { unitPriceInPaise: number; priceUnavailable?: boolean },
+  currency: string,
+  quantity = 1
+): string {
+  if (line.priceUnavailable) return "India only";
+  return formatMinorFromPaise(line.unitPriceInPaise * quantity, currency);
+}
+
 export function discountPercentOff(mrpInPaise: number, saleInPaise: number): number | null {
   if (mrpInPaise <= saleInPaise || mrpInPaise <= 0) return null;
   return Math.round(((mrpInPaise - saleInPaise) / mrpInPaise) * 100);

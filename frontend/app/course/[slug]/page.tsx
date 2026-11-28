@@ -8,6 +8,7 @@ import { CourseCurriculumList } from "@/components/content/CourseCurriculumList"
 import { CourseFaqList } from "@/components/content/CourseFaqList";
 import { CourseSessionsList } from "@/components/content/CourseSessionsList";
 import { CourseEnrollActions } from "@/components/course/CourseEnrollActions";
+import { CourseZonePrice } from "@/components/course/CourseZonePrice";
 import { CourseFacilitatorNames } from "@/components/course/CourseFacilitatorNames";
 import { ProductRichText } from "@/components/product/ProductRichText";
 import { JsonLd } from "@/components/seo/JsonLd";
@@ -363,15 +364,14 @@ export default async function CourseDetailPage({ params }: Props) {
           {/* Sidebar — sticky through sessions + teacher bios on desktop */}
           <aside className="min-w-0 lg:sticky lg:top-24 lg:z-20">
             <div style={{ border:"1px solid var(--brand-cream-dark)", background:"var(--brand-ivory)", boxShadow:"0 4px 18px rgba(44,36,32,0.08)" }}>
-              {(course.priceInPaise > 0 || course.isFree) && (
-                <div style={{ padding:"20px 24px", borderBottom:"1px solid var(--brand-cream-dark)", background:"linear-gradient(135deg,var(--brand-forest),var(--brand-night))" }}>
-                  <p style={{ color:"var(--brand-gold-pale)", fontSize:"9px", fontWeight:700, letterSpacing:"0.18em", textTransform:"uppercase", marginBottom:"6px" }}>Investment</p>
-                  <p className="font-sans tabular-nums" style={{ color:"#fffbf5", fontSize:"1.75rem", fontWeight:600, letterSpacing:"-0.02em" }}>
-                    {course.isFree ? "Free" : `₹${(course.priceInPaise / 100).toLocaleString("en-IN")}`}
-                  </p>
-                  {!course.isFree && <p style={{ color:"rgba(253,246,237,0.6)", fontSize:"11px", marginTop:"2px" }}>GST inclusive</p>}
-                </div>
-              )}
+              {course.priceInPaise > 0 || course.isFree ? (
+                <CourseZonePrice
+                  appearance="hero"
+                  priceInPaise={course.priceInPaise}
+                  priceUsdCents={course.priceUsdCents}
+                  isFree={course.isFree}
+                />
+              ) : null}
               <div className="min-w-0" style={{ padding:"20px 24px" }}>
                 <CourseEnrollActions
                   item={course}

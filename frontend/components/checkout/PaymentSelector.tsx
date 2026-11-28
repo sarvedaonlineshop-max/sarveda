@@ -18,7 +18,7 @@ import type { CheckoutAddressForm } from "@/components/checkout/AddressFields";
 import { validateCheckoutFormDetailed } from "@/lib/checkout-validation";
 import { trackInitiateCheckout } from "@/lib/analytics";
 import { DEFAULT_DISPLAY_GST_RATE, extractGst } from "@/lib/gst";
-import { formatINRFromPaise, formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatINRFromPaise, formatMinorFromPaise } from "@/lib/money";
 import type { ShippingBreakdown } from "@/lib/shipping-rates-api";
 import { loadRazorpayScript } from "@/lib/load-razorpay";
 import { fetchShippingRatesEstimate } from "@/lib/shipping-rates-api";
@@ -90,6 +90,7 @@ type Props = {
   addressForm: CheckoutAddressForm;
   cartItems: CartApiItem[];
   isDigitalOnly?: boolean;
+  pricingMessage?: string | null;
   subtotalInPaise: number;
   discountInPaise?: number;
   cartCurrency: string;
@@ -109,6 +110,7 @@ export function PaymentSelector({
   addressForm,
   cartItems,
   isDigitalOnly = false,
+  pricingMessage = null,
   subtotalInPaise,
   discountInPaise = 0,
   cartCurrency,
@@ -592,7 +594,7 @@ export function PaymentSelector({
                 <p className="text-xs text-brand-muted">Qty {item.quantity}</p>
               </div>
               <p className="shrink-0 font-medium text-brand-ink">
-                {formatMoney(item.unitPriceInPaise * item.quantity)}
+                {formatCartLineMoney(item, displayCurrency, item.quantity)}
               </p>
             </li>
           ))}
@@ -662,7 +664,9 @@ export function PaymentSelector({
         <div className="flex items-baseline justify-between gap-4 border-t border-brand-cream-dark pt-3">
           <dt className="text-sm font-semibold text-brand-ink">Estimated total</dt>
           <dd className="text-right text-lg font-bold text-brand-forest">
-            {shippingInPaise != null
+            {pricingMessage
+              ? "—"
+              : shippingInPaise != null
               ? formatMoney(estimatedTotal)
               : formatMoney(merchandiseAfterDiscount)}
             {isIndia ? (
@@ -766,6 +770,12 @@ export function PaymentSelector({
         </fieldset>
       )}
 
+      {pricingMessage ? (
+        <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm leading-snug text-amber-950" role="status">
+          {pricingMessage}
+        </div>
+      ) : null}
+
       {err ? (
         <div className="mt-4 rounded-xl border border-red-100 bg-red-50/80 p-3 text-sm text-red-800" role="alert">
           {err}
@@ -779,6 +789,7 @@ export function PaymentSelector({
         disabled={
           busy ||
           processing ||
+          Boolean(pricingMessage) ||
           (paymentMode === "razorpay" && !rzpReady && !busy)
         }
         onClick={() => void onSubmit()}

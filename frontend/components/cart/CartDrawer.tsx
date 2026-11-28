@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 
 import { SlideDrawer } from "@/components/ui/SlideDrawer";
 import { cartLineKey, cartRemove, cartUpdate, type CartApiItem } from "@/lib/cart-api";
-import { formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatMinorFromPaise } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
 
@@ -24,7 +24,7 @@ function lineHref(line: CartApiItem): string {
 }
 
 export function CartDrawer({ open, onClose }: Props) {
-  const { items, subtotalInPaise, itemCount, refreshCart, currency } = useCartData();
+  const { items, subtotalInPaise, itemCount, refreshCart, currency, pricingMessage } = useCartData();
   const [busy, setBusy] = useState<string | null>(null);
 
   useEffect(() => {
@@ -79,9 +79,13 @@ export function CartDrawer({ open, onClose }: Props) {
             <div className="flex items-center justify-between text-sm text-stone-600">
               <span>Subtotal</span>
               <span className="font-serif text-xl font-semibold text-amber-800">
-                {formatMinorFromPaise(subtotalInPaise, currency)}
+                {pricingMessage ? "—" : formatMinorFromPaise(subtotalInPaise, currency)}
               </span>
             </div>
+            {pricingMessage ? (
+              <p className="mt-2 text-xs leading-snug text-amber-900">{pricingMessage}</p>
+            ) : (
+            <>
             <p className="mt-1 text-xs text-stone-500">
               {currency === "INR" ? "GST included · Shipping calculated at checkout" : "Taxes included · Shipping calculated at checkout"}
             </p>
@@ -92,6 +96,8 @@ export function CartDrawer({ open, onClose }: Props) {
             >
               Proceed to checkout
             </Link>
+            </>
+            )}
             <Link
               href="/cart"
               onClick={onClose}
@@ -153,7 +159,7 @@ export function CartDrawer({ open, onClose }: Props) {
                   </Link>
                   {line.variantLabel ? <p className="mt-0.5 text-xs text-stone-500">{line.variantLabel}</p> : null}
                   <p className="mt-1 text-sm font-semibold text-amber-800">
-                    {formatMinorFromPaise(line.unitPriceInPaise, currency)}
+                    {formatCartLineMoney(line, currency)}
                     <span className="font-normal text-stone-400"> / unit</span>
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">

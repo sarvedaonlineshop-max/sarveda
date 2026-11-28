@@ -11,7 +11,8 @@ import {
   parseCourseExtra,
   parseCourseTeachers
 } from "@/lib/content-meta";
-import { formatINRFromPaise } from "@/lib/money";
+import { coursePriceForZone } from "@/lib/course-price";
+import { usePricingZone } from "@/hooks/usePricingZone";
 
 import {
   CONTENT_CARD_HEIGHT,
@@ -30,6 +31,8 @@ function prettyDate(s: string | null | undefined) {
 }
 
 export function CourseCard({ course, compact = false }: Props) {
+  const zone = usePricingZone();
+  const priceQuote = coursePriceForZone(course, zone);
   const extra = parseCourseExtra(course.extra);
   const teachers = parseCourseTeachers(extra);
   const teacherNames = teachers.map((t) => t.name);
@@ -132,7 +135,10 @@ export function CourseCard({ course, compact = false }: Props) {
 
         <div className="flex shrink-0 items-end justify-between gap-3 border-t border-white/15 px-4 pb-4 pt-3 sm:px-5">
           <p className="text-sm font-semibold tabular-nums text-white/95">
-            {course.isFree || course.priceInPaise === 0 ? "Free" : formatINRFromPaise(course.priceInPaise)}
+            {priceQuote.amountLabel}
+            {!priceQuote.canPay && !course.isFree && course.priceInPaise > 0 ? (
+              <span className="mt-0.5 block text-[11px] font-normal text-white/75">India price</span>
+            ) : null}
           </p>
           <span className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-sm bg-[#e87e04] px-5 text-sm font-medium uppercase tracking-wide text-white transition-colors group-hover:bg-[#d47103]">
             Explore

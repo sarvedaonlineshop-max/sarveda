@@ -83,6 +83,7 @@ export function CheckoutClient() {
     currency,
     itemCount,
     isDigitalOnly,
+    pricingMessage,
     loading,
     refreshCart
   } = useCartData();
@@ -433,6 +434,7 @@ export function CheckoutClient() {
             addressForm={form}
             cartItems={items}
             isDigitalOnly={isDigitalOnly}
+            pricingMessage={pricingMessage}
             subtotalInPaise={subtotalInPaise}
             discountInPaise={discountInPaise}
             cartCurrency={currency}

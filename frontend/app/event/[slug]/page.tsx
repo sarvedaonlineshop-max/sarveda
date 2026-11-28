@@ -4,13 +4,13 @@ import { notFound } from "next/navigation";
 
 import { ContentHeroBanner } from "@/components/content/ContentHeroBanner";
 import { CourseEnrollActions } from "@/components/course/CourseEnrollActions";
+import { CourseZonePrice } from "@/components/course/CourseZonePrice";
 import { Breadcrumbs } from "@/components/product/Breadcrumbs";
 import { ProductRichText } from "@/components/product/ProductRichText";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { fetchEventBySlug, fetchEventSlugs, skipBuildTimeStaticParams } from "@/lib/api";
 import { eventTypeLabel } from "@/lib/content-meta";
 import { resolveMediaUrl } from "@/lib/media-cdn";
-import { formatINRFromPaise } from "@/lib/money";
 import { breadcrumbJsonLd, eventJsonLd } from "@/lib/seo-product";
 import { htmlToPlainText } from "@/lib/sanitize-html";
 import { absoluteUrl, canonical, isProductionSite } from "@/lib/site";
@@ -77,8 +77,6 @@ export default async function EventDetailPage({ params }: Props) {
   if (!event) notFound();
 
   const typeLabel = eventTypeLabel(event);
-  const priceLabel =
-    event.priceInPaise > 0 ? formatINRFromPaise(event.priceInPaise) : "Free";
 
   const breadcrumbItems = [
     { name: "Home", url: absoluteUrl("/") },
@@ -130,7 +128,7 @@ export default async function EventDetailPage({ params }: Props) {
               </div>
               <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:col-span-2">
                 <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Pricing</p>
-                <p className="mt-2 text-sm font-semibold text-stone-900">{priceLabel}</p>
+                <CourseZonePrice priceInPaise={event.priceInPaise} isFree={event.priceInPaise <= 0} />
               </div>
             </div>
 

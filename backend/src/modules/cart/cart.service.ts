@@ -15,6 +15,7 @@ import { unitMinorForZone } from "../../utils/variantPricing";
 import { isDigitalLine, isDigitalOnlyCart } from "../../utils/digitalCart";
 import {
   assertDigitalOfferPurchasable,
+  DIGITAL_PRICE_UNAVAILABLE_MESSAGE,
   priceForDigitalOffer
 } from "../../utils/digital-checkout-offer";
 import { couponUserMessage, resolveCartCouponDiscount } from "../coupons/coupon.service";
@@ -238,7 +239,8 @@ export async function getCartPayload(
         discountInPaise: number;
       },
       couponRejected: null as null | { code: string; message: string },
-      isDigitalOnly: false
+      isDigitalOnly: false,
+      pricingMessage: null as string | null
     };
   }
 
@@ -283,7 +285,8 @@ export async function getCartPayload(
       discountInPaise: 0,
       totalInPaise: 0,
       coupon: null,
-      isDigitalOnly: false
+      isDigitalOnly: false,
+      pricingMessage: null
     };
   }
 
@@ -301,20 +304,42 @@ export async function getCartPayload(
     dropShipEnabled: boolean;
     warehouseAvailable: number | null;
     isDigital: boolean;
+    priceUnavailable?: boolean;
   };
 
   const items: ItemOut[] = [];
   let subtotalInPaise = 0;
   let itemCount = 0;
+  let pricingMessage: string | null = null;
 
   for (const row of cart.items) {
     if (row.digitalOfferId && row.digitalOffer) {
       const offer = row.digitalOffer;
       const price = priceForDigitalOffer(offer, zone);
+      const slug = offer.course?.slug ?? offer.event?.slug ?? offer.sku;
+      itemCount += row.quantity;
+      if (price == null) {
+        pricingMessage = DIGITAL_PRICE_UNAVAILABLE_MESSAGE;
+        items.push({
+          id: row.id,
+          variantId: null,
+          digitalOfferId: offer.id,
+          productSlug: slug,
+          productName: offer.title,
+          quantity: row.quantity,
+          unitPriceInPaise: 0,
+          variantLabel: offer.kind === "COURSE" ? "Course" : "Event",
+          primaryImageUrl: offer.imageUrl,
+          maxQuantity: 1,
+          dropShipEnabled: false,
+          warehouseAvailable: null,
+          isDigital: true,
+          priceUnavailable: true
+        });
+        continue;
+      }
       const line = price * row.quantity;
       subtotalInPaise += line;
-      itemCount += row.quantity;
-      const slug = offer.course?.slug ?? offer.event?.slug ?? offer.sku;
       items.push({
         id: row.id,
         variantId: null,
@@ -373,6 +398,17 @@ export async function getCartPayload(
       digitalOffer: row.digitalOffer
     }))
   );
+  const hasDigital = items.some((item) => item.digitalOfferId);
+  if (!pricingMessage && !isDigitalOnly && zone === "GB" && hasDigital) {
+    pricingMessage =
+      "This course is billed in dollars and cannot be checked out with UK products. Remove one and pay for the course on its own.";
+    for (const item of items) {
+      if (!item.digitalOfferId || item.priceUnavailable) continue;
+      subtotalInPaise -= item.unitPriceInPaise * item.quantity;
+      item.unitPriceInPaise = 0;
+      item.priceUnavailable = true;
+    }
+  }
 
   let discountInPaise = 0;
   let coupon: {
@@ -414,17 +450,19 @@ export async function getCartPayload(
   }
 
   const totalInPaise = Math.max(0, subtotalInPaise - discountInPaise);
+  const pricedCurrency = isDigitalOnly && zone !== "IN" ? "USD" : currency;
 
   return {
     items,
     subtotalInPaise,
     itemCount,
-    currency,
+    currency: pricedCurrency,
     discountInPaise,
     totalInPaise,
     coupon,
     couponRejected,
-    isDigitalOnly
+    isDigitalOnly,
+    pricingMessage
   };
 }
 

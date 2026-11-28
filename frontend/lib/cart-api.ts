@@ -50,6 +50,8 @@ export type CartApiItem = {
   dropShipEnabled?: boolean;
   warehouseAvailable?: number | null;
   isDigital?: boolean;
+  /** Set when this line has no price in the shopper's currency. */
+  priceUnavailable?: boolean;
 };
 
 /** Stable key for cart UI / mutations (product variant or digital offer). */
@@ -124,6 +126,8 @@ export type CartApiResponse = {
   itemCount: number;
   currency: string;
   isDigitalOnly?: boolean;
+  /** Why checkout is blocked, usually a course with no price for this country. */
+  pricingMessage?: string | null;
   sessionId?: string;
 };
 
