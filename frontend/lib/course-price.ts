@@ -1,5 +1,5 @@
 import type { Zone } from "@/lib/currency";
-import { formatINRFromPaise, formatMinorFromPaise } from "@/lib/money";
+import { formatINRFromPaise, formatUsdAmount } from "@/lib/money";
 
 export const INDIA_ONLY_COURSE_MESSAGE =
   "This price is for India. Online payment from other countries needs a USD price. Please enquire, or choose India if you are paying in rupees.";
@@ -30,9 +30,9 @@ export function coursePriceForZone(course: CoursePriceInput, zone: Zone): Course
   }
   if (course.priceUsdCents != null && course.priceUsdCents > 0) {
     return {
-      amountLabel: formatMinorFromPaise(course.priceUsdCents, "USD"),
+      amountLabel: formatUsdAmount(course.priceUsdCents),
       canPay: true,
-      detail: "Price in USD"
+      detail: "US dollars"
     };
   }
   return {

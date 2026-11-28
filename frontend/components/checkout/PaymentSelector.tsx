@@ -18,7 +18,7 @@ import type { CheckoutAddressForm } from "@/components/checkout/AddressFields";
 import { validateCheckoutFormDetailed } from "@/lib/checkout-validation";
 import { trackInitiateCheckout } from "@/lib/analytics";
 import { DEFAULT_DISPLAY_GST_RATE, extractGst } from "@/lib/gst";
-import { formatCartLineMoney, formatINRFromPaise, formatMinorFromPaise } from "@/lib/money";
+import { formatCartLineMoney, formatINRFromPaise, formatMinorFromPaise, formatUsdAmount } from "@/lib/money";
 import type { ShippingBreakdown } from "@/lib/shipping-rates-api";
 import { loadRazorpayScript } from "@/lib/load-razorpay";
 import { fetchShippingRatesEstimate } from "@/lib/shipping-rates-api";
@@ -179,7 +179,11 @@ export function PaymentSelector({
   }, [paymentMode]);
 
   const formatMoney = (minor: number) =>
-    isIndia ? formatINRFromPaise(minor) : formatMinorFromPaise(minor, displayCurrency);
+    isIndia
+      ? formatINRFromPaise(minor)
+      : displayCurrency === "USD"
+        ? formatUsdAmount(minor)
+        : formatMinorFromPaise(minor, displayCurrency);
 
   const { gstInPaise } = extractGst(merchandiseAfterDiscount, DEFAULT_DISPLAY_GST_RATE);
 
@@ -594,7 +598,11 @@ export function PaymentSelector({
                 <p className="text-xs text-brand-muted">Qty {item.quantity}</p>
               </div>
               <p className="shrink-0 font-medium text-brand-ink">
-                {formatCartLineMoney(item, displayCurrency, item.quantity)}
+                {item.priceUnavailable
+                  ? "India only"
+                  : displayCurrency === "USD"
+                    ? formatUsdAmount(item.unitPriceInPaise * item.quantity)
+                    : formatCartLineMoney(item, displayCurrency, item.quantity)}
               </p>
             </li>
           ))}

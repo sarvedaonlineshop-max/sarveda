@@ -10,6 +10,17 @@ export function formatINRFromPaise(paise: number | null | undefined): string {
   })}`;
 }
 
+/** `$300 USD` so a `$` is not read as Australian or another local dollar. */
+export function formatUsdAmount(cents: number | null | undefined): string {
+  if (cents == null || Number.isNaN(cents)) return "—";
+  const dollars = cents / 100;
+  const num = dollars.toLocaleString("en-US", {
+    minimumFractionDigits: dollars % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2
+  });
+  return `$${num} USD`;
+}
+
 /** Format integer minor units (paise / cents / pence) for admin / order display. */
 export function formatMinorFromPaise(paise: number | null | undefined, currency: string | null | undefined): string {
   if (paise == null || Number.isNaN(paise)) return "—";
