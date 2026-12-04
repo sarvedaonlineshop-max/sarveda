@@ -202,7 +202,8 @@ function ContactInfoPanel() {
   const salesWhatsApp = companySalesWhatsAppDisplay();
 
   return (
-    <aside className="min-h-0 overflow-y-auto border-t border-brand-cream-dark bg-white px-5 py-6 font-sans sm:px-7 sm:py-8 lg:h-full lg:border-b-0 lg:border-r lg:border-t-0 lg:py-10">
+    <aside className="flex min-h-0 flex-col border-t border-brand-cream-dark bg-white font-sans lg:h-full lg:border-b-0 lg:border-r lg:border-t-0">
+      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-7 sm:py-8 lg:py-10">
       <div className="mb-8">
         <SarvedaLogo iconHeight={52} />
       </div>
@@ -273,6 +274,16 @@ function ContactInfoPanel() {
           <p className={infoHeadingCls}>Registered Address:</p>
           <p className={`mt-2 ${infoBodyCls}`}>{COMPANY_REGISTERED_ADDRESS}</p>
         </ContactInfoRow>
+      </div>
+      </div>
+      <div className="shrink-0 px-5 pb-6 pt-2 sm:px-7 lg:pb-8">
+        <img
+          src="/images/contact/company-warehouse.jpg"
+          alt="Sarveda warehouse and workshop"
+          width={1600}
+          height={544}
+          className="aspect-[2.4/1] w-full rounded-xl object-cover"
+        />
       </div>
     </aside>
   );

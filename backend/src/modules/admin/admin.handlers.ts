@@ -56,6 +56,7 @@ import {
   unpaidAttemptCancelledWhere,
   unpaidCheckoutAttemptWhere
 } from "../orders/abandoned-checkout";
+import { recoveredLaterOrderIds } from "../orders/abandoned-recovery";
 import { buildZohoDashboardAnalytics, dashboardInsightsFromZoho } from "../zoho/zoho-dashboard-analytics.service";
 import { shopperFunnels } from "./servers.handlers";
 
@@ -1342,7 +1343,10 @@ export async function ordersList(req: Request, res: Response, next: NextFunction
     ) as Record<string, number>;
     counts.all = countBuckets.reduce((sum, b) => sum + (counts[b] ?? 0), 0);
 
-    const chatByOrder = await latestChatByOrderNumber(rows.map((row) => row.orderNumber));
+    const [chatByOrder, recoveredLater] = await Promise.all([
+      latestChatByOrderNumber(rows.map((row) => row.orderNumber)),
+      recoveredLaterOrderIds(rows)
+    ]);
 
     res.json({
       success: true,
@@ -1369,7 +1373,8 @@ export async function ordersList(req: Request, res: Response, next: NextFunction
           itemCount: o.items.reduce((s, i) => s + i.qtyOrdered, 0),
           linePreview: o.items.slice(0, 2).map((i) => i.nameSnapshot),
           createdAt: o.createdAt,
-          chatId: chatByOrder.get(o.orderNumber) ?? null
+          chatId: chatByOrder.get(o.orderNumber) ?? null,
+          recoveredLater: recoveredLater.has(o.id)
         })),
         counts,
         pagination: {

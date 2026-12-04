@@ -487,6 +487,8 @@ export type OrdersListData = {
     linePreview: string[];
     createdAt: string;
     chatId?: string | null;
+    /** Abandoned checkout whose email placed a real shop order afterwards. */
+    recoveredLater?: boolean;
   }>;
   counts?: Partial<
     Record<"all" | "new" | "processed" | "confirmed" | "abandoned" | "cancelled" | "refunded", number>

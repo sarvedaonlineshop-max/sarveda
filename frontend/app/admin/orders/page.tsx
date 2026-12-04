@@ -14,7 +14,8 @@ import { downloadAdminOrdersExport, fetchAdminOrders } from "@/lib/admin-api";
 import { formatMinorFromPaise } from "@/lib/money";
 import {
   adminOrderStageLabel,
-  formatAdminPaymentMethod
+  formatAdminPaymentMethod,
+  isAbandonedCheckoutAttempt
 } from "@/lib/order-status-display";
 
 const deskBuckets = [
@@ -733,7 +734,22 @@ export default function AdminOrdersPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.items.map((o) => (
+                {data.items.map((o) => {
+                  const abandoned = isAbandonedCheckoutAttempt(
+                    o.status,
+                    o.paymentStatus,
+                    o.paymentProvider
+                  );
+                  const tone = !abandoned
+                    ? null
+                    : o.recoveredLater
+                      ? { bg: "#14532d", hover: "#166534" }
+                      : { bg: "#7f1d1d", hover: "#991b1b" };
+                  const ink = tone ? "#ffffff" : undefined;
+                  const cell = tone
+                    ? { ...tdSt, color: ink, borderBottom: "1px solid rgba(255,255,255,0.16)" }
+                    : tdSt;
+                  return (
                   <tr
                     key={o.id}
                     onClick={() => {
@@ -741,22 +757,23 @@ export default function AdminOrdersPage() {
                       nav?.beginNavigation(href);
                       router.push(href);
                     }}
-                    style={{ cursor: "pointer" }}
+                    style={{ cursor: "pointer", background: tone?.bg }}
                     onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = "var(--admin-row-hover, #faf5ec)";
+                      (e.currentTarget as HTMLElement).style.background =
+                        tone?.hover ?? "var(--admin-row-hover, #faf5ec)";
                     }}
                     onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = "";
+                      (e.currentTarget as HTMLElement).style.background = tone?.bg ?? "";
                     }}
                   >
-                    <td style={tdSt}>
+                    <td style={cell}>
                       <Link
                         href={`/admin/orders/${o.id}`}
                         onClick={(e) => e.stopPropagation()}
                         style={{
                           fontFamily: "'JetBrains Mono', ui-monospace, monospace",
                           fontWeight: 600,
-                          color: "#b98a3e",
+                          color: ink ?? "#b98a3e",
                           textDecoration: "none"
                         }}
                       >
@@ -766,36 +783,37 @@ export default function AdminOrdersPage() {
                         <Link
                           href={`/admin/chats/${o.chatId}`}
                           onClick={(e) => e.stopPropagation()}
-                          className="mt-1 block text-xs font-bold text-[#1d4e89]"
+                          className="mt-1 block text-xs font-bold"
+                          style={{ color: ink ?? "#1d4e89" }}
                         >
                           Chat
                         </Link>
                       ) : null}
                     </td>
-                    <td style={tdSt}>
+                    <td style={cell}>
                       {o.customerName ? (
-                        <div style={{ fontWeight: 600, color: "var(--admin-text, #2c2420)", fontSize: "16px" }}>
+                        <div style={{ fontWeight: 600, color: ink ?? "var(--admin-text, #2c2420)", fontSize: "16px" }}>
                           {o.customerName}
                         </div>
                       ) : null}
-                      <div style={{ fontSize: "14px", color: "var(--admin-text-muted, #8a7060)" }}>{o.email}</div>
+                      <div style={{ fontSize: "14px", color: ink ?? "var(--admin-text-muted, #8a7060)" }}>{o.email}</div>
                     </td>
-                    <td style={tdSt}>
+                    <td style={cell}>
                       <div style={{ fontSize: "15px" }}>
                         {[o.city, o.state].filter(Boolean).join(", ") || "—"}
                       </div>
                       {o.country ? (
-                        <div style={{ fontSize: "14px", color: "var(--admin-text-muted, #8a7060)" }}>{o.country}</div>
+                        <div style={{ fontSize: "14px", color: ink ?? "var(--admin-text-muted, #8a7060)" }}>{o.country}</div>
                       ) : null}
                     </td>
-                    <td style={tdSt}>
+                    <td style={cell}>
                       <span style={{ fontSize: "15px" }}>{o.itemCount} units</span>
                       {o.linePreview.length > 0 && (
                         <div
                           title={o.linePreview.join(" · ")}
                           style={{
                             fontSize: "14px",
-                            color: "var(--admin-text-muted, #8a7060)",
+                            color: ink ?? "var(--admin-text-muted, #8a7060)",
                             maxWidth: "180px",
                             overflow: "hidden",
                             textOverflow: "ellipsis",
@@ -806,13 +824,13 @@ export default function AdminOrdersPage() {
                         </div>
                       )}
                     </td>
-                    <td style={{ ...tdSt, fontWeight: 700, color: "var(--admin-text, #2c2420)" }}>
+                    <td style={{ ...cell, fontWeight: 700, color: ink ?? "var(--admin-text, #2c2420)" }}>
                       {formatMinorFromPaise(o.grandTotalInPaise, o.currency)}
                     </td>
-                    <td style={{ ...tdSt, fontSize: "15px", textTransform: "none", fontWeight: 600 }}>
+                    <td style={{ ...cell, fontSize: "15px", textTransform: "none", fontWeight: 600 }}>
                       {formatAdminPaymentMethod(o.paymentProvider)}
                     </td>
-                    <td style={tdSt}>
+                    <td style={cell}>
                       <StatusBadge
                         status={o.status}
                         paymentStatus={o.paymentStatus}
@@ -822,16 +840,17 @@ export default function AdminOrdersPage() {
                     </td>
                     <td
                       style={{
-                        ...tdSt,
+                        ...cell,
                         fontSize: "15px",
-                        color: "var(--admin-text-muted, #8a7060)",
+                        color: ink ?? "var(--admin-text-muted, #8a7060)",
                         whiteSpace: "nowrap"
                       }}
                     >
                       {new Date(o.createdAt).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" })}
                     </td>
                   </tr>
-                ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
