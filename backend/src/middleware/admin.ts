@@ -2,6 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 
 import { prisma } from "../config/db";
 import { deskOnlyRequestAllowed, isDeskOnlyAdminEmail } from "../modules/auth/desk-only-access";
+import { staffAdminRequestAllowed, staffMenuKind } from "../modules/auth/staff-menu-access";
 import { AUTH_COOKIE_NAME, verifyAccessToken } from "../utils/jwt";
 
 /** Store-reports-only admins. Keep in sync with frontend/lib/reports-only-access.ts */
@@ -57,7 +58,18 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
       });
     }
     req.authUser = { id: user.id, email: user.email, role: user.role, name: user.name ?? undefined };
-    if (isReportsOnlyAdminEmail(user.email) && !reportsOnlyRequestAllowed(req)) {
+    if (!staffAdminRequestAllowed(user.email, req.method, req.originalUrl ?? req.url ?? "")) {
+      return res.status(403).json({
+        success: false,
+        error: "This account cannot open that section",
+        code: "FORBIDDEN"
+      });
+    }
+    if (
+      !staffMenuKind(user.email) &&
+      isReportsOnlyAdminEmail(user.email) &&
+      !reportsOnlyRequestAllowed(req)
+    ) {
       return res.status(403).json({
         success: false,
         error: "This account can only download store reports",

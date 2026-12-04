@@ -417,7 +417,7 @@ function ContactFormInner() {
   return (
     <form
       onSubmit={(event) => void onSubmit(event)}
-      className="relative flex min-h-0 flex-col bg-white px-4 py-4 font-sans sm:px-6 sm:py-5 lg:h-full lg:overflow-hidden lg:px-8 lg:py-6"
+      className="relative flex min-h-0 flex-col bg-white px-4 py-4 font-sans sm:px-6 sm:py-5 lg:px-8 lg:py-6"
     >
       {honeypot}
       <h1 className="font-serif text-2xl font-semibold leading-tight tracking-tight text-brand-ink md:text-3xl lg:text-[2rem]">
@@ -431,7 +431,7 @@ function ContactFormInner() {
         </p>
       ) : null}
 
-      <div className="mt-5 grid grid-cols-1 content-start gap-5 sm:grid-cols-2 lg:min-h-0 lg:flex-1 lg:overflow-y-auto">
+      <div className="mt-5 grid grid-cols-1 content-start gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label htmlFor="contact-subject" className={labelCls}>
             What is this about? <span className="text-brand-terra">*</span>
@@ -560,16 +560,18 @@ function ContactFormInner() {
             {error}
           </p>
         ) : null}
-      </div>
 
-      <div className="mt-4 min-w-0 w-full overflow-x-hidden">{turnstile}</div>
-      <button
-        type="submit"
-        disabled={loading}
-        className="sv-contact-cta mt-5 inline-flex min-h-[46px] w-full shrink-0 items-center justify-center rounded-xl px-6 text-sm font-semibold text-white shadow-gold transition-opacity hover:opacity-95 disabled:opacity-60"
-      >
-        {loading ? "Uploading & sending…" : "Send message"}
-      </button>
+        <div className="min-w-0 w-full overflow-x-hidden sm:col-span-2">{turnstile}</div>
+        <div className="sm:col-span-2">
+          <button
+            type="submit"
+            disabled={loading}
+            className="sv-contact-cta inline-flex min-h-[46px] w-full shrink-0 items-center justify-center rounded-xl px-6 text-sm font-semibold text-white shadow-gold transition-opacity hover:opacity-95 disabled:opacity-60"
+          >
+            {loading ? "Uploading & sending…" : "Send message"}
+          </button>
+        </div>
+      </div>
     </form>
   );
 }

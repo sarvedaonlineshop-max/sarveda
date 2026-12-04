@@ -5,7 +5,8 @@ import { Lock } from "lucide-react";
 
 import type { AdminReportPeriod, AdminReportType } from "@/lib/admin-api";
 import { downloadAdminReportExcel } from "@/lib/admin-api";
-import { useIsSuperAdmin } from "@/components/admin/AdminUserContext";
+import { useAdminUser, useIsSuperAdmin } from "@/components/admin/AdminUserContext";
+import { isAdsReportAdmin } from "@/lib/staff-menu-access";
 import { useAdminPageHeader } from "@/components/admin/useAdminPageHeader";
 
 const card: React.CSSProperties = {
@@ -102,6 +103,17 @@ const REPORTS: Array<{
 
 export default function AdminReportsPage() {
   const isSuper = useIsSuperAdmin();
+  const adsOnly = isAdsReportAdmin(useAdminUser()?.email);
+  const reports = adsOnly
+    ? [
+        {
+          type: "attribution" as const,
+          title: "Ad sales",
+          blurb: "Paid orders from Google and Meta ads. Direct, organic, and other visits are left out.",
+          superAdminOnly: false
+        }
+      ]
+    : REPORTS;
   const [period, setPeriod] = useState<AdminReportPeriod>("monthly");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -138,9 +150,11 @@ export default function AdminReportsPage() {
 
   useAdminPageHeader(
     () => ({
-      title: "Store Reports",
+      title: adsOnly ? "Ad sales" : "Store Reports",
       icon: "📊",
-      subtitle: (
+      subtitle: adsOnly
+        ? "Orders that came from Google or Meta ads. Direct visits and other sources are not in this download."
+        : (
         <>
           Operational Excel exports for sales, products, marketing attribution, customers, and payments. Financial
           statements and ledgers live under Accounting → Financial Reports. Customer downloads are
@@ -152,7 +166,7 @@ export default function AdminReportsPage() {
         </>
       )
     }),
-    []
+    [adsOnly]
   );
 
   return (
@@ -289,7 +303,7 @@ export default function AdminReportsPage() {
             gap: "12px"
           }}
         >
-          {REPORTS.map((r) => {
+          {reports.map((r) => {
             const locked = Boolean(r.superAdminOnly && !isSuper);
             return (
               <div

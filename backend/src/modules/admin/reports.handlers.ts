@@ -16,8 +16,10 @@ import { listAdminSessions } from "../auth/admin-session";
 import { logger } from "../../config/logger";
 import {
   ATTRIBUTION_REPORT_COLUMNS,
-  toAttributionReportRow
+  toAttributionReportRow,
+  type AttributionSnapshot
 } from "./attribution-report";
+import { isAdsReportAdmin } from "../auth/staff-menu-access";
 
 type DumpTopItem = {
   sku: string;
@@ -422,7 +424,14 @@ async function gatewayRows(from: Date, to: Date, provider?: PaymentProvider) {
   }));
 }
 
-async function attributionRows(from: Date, to: Date) {
+function isPaidAdAttribution(attr: AttributionSnapshot | null | undefined): boolean {
+  if (!attr) return false;
+  const sourceType = (attr.sourceType ?? "").trim();
+  if (sourceType === "Paid Social" || sourceType === "Paid Search") return true;
+  return Boolean((attr.gclid ?? "").trim() || (attr.fbclid ?? "").trim());
+}
+
+async function attributionRows(from: Date, to: Date, adsOnly = false) {
   const items = await prisma.orderItem.findMany({
     where: {
       order: {
@@ -466,7 +475,10 @@ async function attributionRows(from: Date, to: Date) {
     }
   });
 
-  return items.map((it) =>
+  return items.flatMap((it) => {
+    const attribution = it.order.attribution as AttributionSnapshot | null;
+    if (adsOnly && !isPaidAdAttribution(attribution)) return [];
+    return [
     toAttributionReportRow({
       orderNumber: it.order.orderNumber,
       skuSnapshot: it.skuSnapshot,
@@ -480,9 +492,10 @@ async function attributionRows(from: Date, to: Date) {
         name: row.attributeValue.attribute.name,
         value: row.attributeValue.value
       })),
-      attribution: it.order.attribution
+      attribution
     })
-  );
+    ];
+  });
 }
 
 export async function adminReportAnalytics(req: Request, res: Response, next: NextFunction) {
@@ -768,9 +781,16 @@ export async function exportAdminReport(req: Request, res: Response, next: NextF
       );
       filename = `sarveda-vendors-${label}.xlsx`;
     } else if (type === "attribution") {
-      const rows = await attributionRows(from, to);
-      buffer = await buildWorkbookBuffer("Marketing attribution", ATTRIBUTION_REPORT_COLUMNS, rows);
-      filename = `sarveda-marketing-attribution-${label}.xlsx`;
+      const adsOnly = isAdsReportAdmin(req.authUser?.email);
+      const rows = await attributionRows(from, to, adsOnly);
+      buffer = await buildWorkbookBuffer(
+        adsOnly ? "Ad sales" : "Marketing attribution",
+        ATTRIBUTION_REPORT_COLUMNS,
+        rows
+      );
+      filename = adsOnly
+        ? `sarveda-ad-sales-${label}.xlsx`
+        : `sarveda-marketing-attribution-${label}.xlsx`;
     } else {
       const providerMap: Record<string, PaymentProvider | undefined> = {
         razorpay: "RAZORPAY",

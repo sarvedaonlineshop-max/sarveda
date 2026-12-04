@@ -1198,6 +1198,27 @@ select:-webkit-autofill {
     background: color-mix(in srgb, var(--admin-row-hover, #f0f2ef) 88%, white) !important;
     box-shadow: inset 0 1px 0 rgba(28,53,42,0.018), inset 0 -1px 0 rgba(28,53,42,0.018);
   }
+
+  .admin-product-ui tbody tr.admin-abandoned-row > td,
+  .admin-product-ui tbody tr.admin-abandoned-row:hover > td {
+    background: #7f1d1d !important;
+    color: #fff !important;
+  }
+
+  .admin-product-ui tbody tr.admin-abandoned-row--back > td,
+  .admin-product-ui tbody tr.admin-abandoned-row--back:hover > td {
+    background: #14532d !important;
+    color: #fff !important;
+  }
+}
+
+.admin-product-ui tbody tr.admin-abandoned-row a,
+.admin-product-ui tbody tr.admin-abandoned-row--back a,
+.admin-product-ui tbody tr.admin-abandoned-row td,
+.admin-product-ui tbody tr.admin-abandoned-row--back td,
+.admin-product-ui tbody tr.admin-abandoned-row td div,
+.admin-product-ui tbody tr.admin-abandoned-row--back td div {
+  color: #fff !important;
 }
 
 /* Sticky shell should feel like a separate layer. */

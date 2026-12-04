@@ -40,6 +40,7 @@ import { useAdminNavOptional } from "@/components/admin/AdminNavContext";
 import { useAdminUser, useIsSuperAdmin } from "@/components/admin/AdminUserContext";
 import { deskOnlyAdminHome, isDeskOnlyAdmin } from "@/lib/desk-only-access";
 import { isReportsOnlyAdmin, reportsOnlyAdminHome } from "@/lib/reports-only-access";
+import { staffMenuHome, staffMenuKind } from "@/lib/staff-menu-access";
 import { adminTheme as t } from "@/lib/admin-theme";
 import {
   applySidebarHover,
@@ -228,6 +229,55 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const pendingHref = nav?.pendingHref ?? null;
   const beginNavigation = nav?.beginNavigation;
   const accountingDesk = accountingEnabled && isAccountingWorkspacePath(pathname);
+  const menuKind = staffMenuKind(adminUser?.email);
+  const hideInsights = menuKind === "store-without-insights";
+  const showItem = (href: string) => {
+    if (!hideInsights) return true;
+    const path = href.split("?")[0];
+    return path !== "/admin" && path !== "/admin/analytics" && path !== "/admin/reports";
+  };
+  const linkProps = {
+    activePath,
+    pendingHref,
+    onNavigate,
+    beginNavigation
+  };
+
+  if (menuKind === "catalog" || menuKind === "orders-desk" || menuKind === "ads") {
+    const products = primaryNav.find((item) => item.href === "/admin/products");
+    const inventory = primaryNav.find((item) => item.href === "/admin/inventory");
+    const courses = primaryNav.find((item) => item.href.includes("type=courses"));
+    return (
+      <NavGroup label="Main Menu">
+        {menuKind === "orders-desk" ? (
+          <>
+            <AdminChatsSidebarLink onNavigate={onNavigate} placedNextToShipments />
+            <AdminOrdersSidebarLink onNavigate={onNavigate} />
+          </>
+        ) : null}
+        {menuKind === "catalog" || menuKind === "ads" ? (
+          <AdminTasksSidebarLink onNavigate={onNavigate} />
+        ) : null}
+        {menuKind !== "ads" && products ? (
+          <NavLink item={products} {...linkProps} />
+        ) : null}
+        {menuKind === "orders-desk" ? <AdminTasksSidebarLink onNavigate={onNavigate} /> : null}
+        {menuKind !== "ads" && courses ? (
+          <NavLink item={courses} {...linkProps} contentType={contentType} />
+        ) : null}
+        <AdminProfileSidebarLink onNavigate={onNavigate} />
+        {menuKind === "orders-desk" && inventory ? (
+          <NavLink item={inventory} {...linkProps} />
+        ) : null}
+        {menuKind === "ads" ? (
+          <NavLink
+            item={{ href: "/admin/reports", label: "Ad sales", icon: icon.reports }}
+            {...linkProps}
+          />
+        ) : null}
+      </NavGroup>
+    );
+  }
 
   if (reportsOnly) {
     return (
@@ -268,18 +318,20 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <>
       <NavGroup label="Main Menu">
-        <NavLink
-          item={primaryNav[0]!}
-          activePath={activePath}
-          pendingHref={pendingHref}
-          onNavigate={onNavigate}
-          beginNavigation={beginNavigation}
-        />
+        {showItem(primaryNav[0]!.href) ? (
+          <NavLink
+            item={primaryNav[0]!}
+            activePath={activePath}
+            pendingHref={pendingHref}
+            onNavigate={onNavigate}
+            beginNavigation={beginNavigation}
+          />
+        ) : null}
         <AdminOrdersSidebarLink onNavigate={onNavigate} />
         <AdminShipmentsSidebarLink onNavigate={onNavigate} />
         <AdminReturnsSidebarLink onNavigate={onNavigate} />
         <AdminQuotationsSidebarLink onNavigate={onNavigate} />
-        {primaryNav.slice(1, 6).map((item) => (
+        {primaryNav.slice(1, 6).filter((item) => showItem(item.href)).map((item) => (
           <NavLink
             key={item.href}
             item={item}
@@ -305,7 +357,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
       </NavGroup>
 
       <NavGroup label="Commerce">
-        {secondaryNav.map((item) => (
+        {secondaryNav.filter((item) => showItem(item.href)).map((item) => (
           <NavLink
             key={item.href}
             item={item}
@@ -412,6 +464,7 @@ export function AdminSidebar({
   const adminEmail = useAdminUser()?.email;
   const reportsHome = isReportsOnlyAdmin(adminEmail);
   const deskHome = isDeskOnlyAdmin(adminEmail);
+  const limitedHome = staffMenuHome(adminEmail);
   return (
     <div
       className="flex h-full flex-col"
@@ -419,7 +472,10 @@ export function AdminSidebar({
     >
       <div style={{ padding: "14px 12px 12px", borderBottom: "1px solid rgba(185,138,62,0.15)" }}>
         <Link
-          href={reportsHome ? reportsOnlyAdminHome() : deskHome ? deskOnlyAdminHome() : "/admin"}
+          href={
+            limitedHome ??
+            (reportsHome ? reportsOnlyAdminHome() : deskHome ? deskOnlyAdminHome() : "/admin")
+          }
           onClick={onNavigate}
           style={{ display: "block", textDecoration: "none", width: "100%" }}
           aria-label="Sarveda admin home"

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { AdminNavProvider, useAdminNav } from "@/components/admin/AdminNavContext";
@@ -15,6 +15,7 @@ import { adminTheme as t } from "@/lib/admin-theme";
 import { useAdminUser } from "@/components/admin/AdminUserContext";
 import { deskOnlyAdminHome, isDeskOnlyAdmin, isDeskOnlyAdminPath } from "@/lib/desk-only-access";
 import { isReportsOnlyAdmin, reportsOnlyAdminHome } from "@/lib/reports-only-access";
+import { staffAllowsPage, staffMenuHome } from "@/lib/staff-menu-access";
 
 const THEME_KEY = "sarveda-admin-theme";
 
@@ -85,11 +86,18 @@ function AdminShellInner({
   setSidebarOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const adminUser = useAdminUser();
   const reportsOnly = isReportsOnlyAdmin(adminUser?.email);
   const deskOnly = isDeskOnlyAdmin(adminUser?.email);
+  const search = searchParams.toString();
   useEffect(() => {
+    const home = staffMenuHome(adminUser?.email);
+    if (home) {
+      if (!staffAllowsPage(adminUser?.email, pathname, search)) router.replace(home);
+      return;
+    }
     if (reportsOnly) {
       if (pathname === "/admin/reports" || pathname.startsWith("/admin/reports/")) return;
       router.replace(reportsOnlyAdminHome());
@@ -98,7 +106,7 @@ function AdminShellInner({
     if (!deskOnly) return;
     if (isDeskOnlyAdminPath(pathname)) return;
     router.replace(deskOnlyAdminHome());
-  }, [reportsOnly, deskOnly, pathname, router]);
+  }, [reportsOnly, deskOnly, pathname, router, adminUser?.email, search]);
   const pageTitle = getPageTitle(pathname);
   const { isNavigating, beginNavigation } = useAdminNav();
   const headerSlot = useAdminHeaderSlot()?.slot ?? null;

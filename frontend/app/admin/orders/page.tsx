@@ -757,13 +757,17 @@ export default function AdminOrdersPage() {
                       nav?.beginNavigation(href);
                       router.push(href);
                     }}
-                    style={{ cursor: "pointer", background: tone?.bg }}
+                    className={
+                      tone ? (o.recoveredLater ? "admin-abandoned-row admin-abandoned-row--back" : "admin-abandoned-row") : undefined
+                    }
+                    style={{ cursor: "pointer", background: tone?.bg, color: ink }}
                     onMouseEnter={(e) => {
-                      (e.currentTarget as HTMLElement).style.background =
-                        tone?.hover ?? "var(--admin-row-hover, #faf5ec)";
+                      if (tone) return;
+                      (e.currentTarget as HTMLElement).style.background = "var(--admin-row-hover, #faf5ec)";
                     }}
                     onMouseLeave={(e) => {
-                      (e.currentTarget as HTMLElement).style.background = tone?.bg ?? "";
+                      if (tone) return;
+                      (e.currentTarget as HTMLElement).style.background = "";
                     }}
                   >
                     <td style={cell}>
