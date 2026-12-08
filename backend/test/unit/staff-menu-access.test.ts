@@ -21,6 +21,8 @@ describe("staff menus", () => {
     expect(staffAllowsPage("riya@sarveda.com", "/admin/content", "?type=courses")).toBe(true);
     expect(staffAllowsPage("riya@sarveda.com", "/admin/orders")).toBe(false);
     expect(staffAdminRequestAllowed("prakash@sarveda.com", "GET", "/api/admin/products")).toBe(true);
+    expect(staffAdminRequestAllowed("prakash@sarveda.com", "POST", "/api/complaints/auth/from-admin")).toBe(true);
+    expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/complaints/admin/whitelist")).toBe(false);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/admin/content/courses")).toBe(true);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/admin/orders")).toBe(false);
   });
@@ -49,6 +51,8 @@ describe("staff menus", () => {
     expect(staffAllowsPage("astha@sarveda.com", "/admin/tasks")).toBe(true);
     expect(staffAllowsPage("rahul@sarveda.com", "/admin/orders")).toBe(false);
     expect(staffAdminRequestAllowed("astha@sarveda.com", "GET", "/api/admin/reports/export?type=attribution")).toBe(true);
+    expect(staffAdminRequestAllowed("astha@sarveda.com", "POST", "/api/complaints/auth/from-admin")).toBe(true);
+    expect(staffAdminRequestAllowed("santhosh@sarveda.com", "POST", "/api/complaints/auth/from-admin")).toBe(true);
     expect(staffAdminRequestAllowed("rahul@sarveda.com", "GET", "/api/admin/reports/export?type=sales")).toBe(false);
   });
 });

@@ -99,6 +99,11 @@ function profileCall(method: string, path: string): boolean {
   );
 }
 
+/** Opens the embedded Tasks app from the admin cookie. Every limited menu includes Tasks. */
+function tasksSessionCall(method: string, path: string): boolean {
+  return method === "POST" && path === "/api/complaints/auth/from-admin";
+}
+
 function productApi(method: string, path: string): boolean {
   if (under(path, "/api/admin/products")) return true;
   if (method === "POST" && path === "/api/admin/media/upload") return true;
@@ -123,6 +128,7 @@ export function staffAdminRequestAllowed(email: string | null | undefined, metho
   const path = pathOnly(rawPath);
   const verb = method.toUpperCase();
   if (profileCall(verb, path)) return true;
+  if (tasksSessionCall(verb, path)) return true;
   if (verb === "GET" && path === "/api/admin/notifications") return true;
 
   if (kind === "store-without-insights") {
