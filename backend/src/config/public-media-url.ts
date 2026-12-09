@@ -34,8 +34,33 @@ function replacementForUrl(url: string, cdn: string): string | null {
   return `${cdn}/${key}${parsed.search}`;
 }
 
+function expandVideoShortcode(text: string): string {
+  return text.replace(
+    /\[video\b[^\]]*?\bmp4="([^"]+)"[^\]]*\](?:\[\/video\])?/gi,
+    (full, src: string) => {
+      let url: URL;
+      try {
+        url = new URL(src);
+      } catch {
+        return full;
+      }
+      if (url.protocol !== "https:") return full;
+      const host = url.hostname.toLowerCase();
+      const allowed =
+        host.endsWith(".cloudfront.net") ||
+        host === "sarveda-media.s3.amazonaws.com" ||
+        host === "sarveda-media.s3.us-east-1.amazonaws.com" ||
+        host === "sarveda.com" ||
+        host === "www.sarveda.com";
+      if (!allowed) return full;
+      return `<video controls playsinline preload="metadata" src="${url.toString()}"></video>`;
+    }
+  );
+}
+
 /**
  * Rewrite sarveda-media object URLs under media/ and app/ to the CDN.
+ * Old WordPress upload links for the same files are rewritten too.
  * Leaves invoices, quotations, and signed S3 URLs untouched.
  */
 export function rewritePublicMediaInText(
@@ -43,17 +68,32 @@ export function rewritePublicMediaInText(
   rawCdn: string | null | undefined
 ): string {
   const cdn = cdnBaseUrl(rawCdn);
-  if (!cdn || !text.includes("sarveda-media.s3.")) return text;
+  if (!cdn) return text;
+  const hasS3 = text.includes("sarveda-media.s3.");
+  const hasLegacy = text.includes("/wp-content/uploads/");
+  const hasShortcode = text.includes("[video");
+  if (!hasS3 && !hasLegacy && !hasShortcode) return text;
 
-  return text.replace(
-    /https?:\/\/sarveda-media\.s3(?:\.us-east-1)?\.amazonaws\.com\/[^\s"'<>\\]*/gi,
-    (match) => {
-      const trailing = /[),.;]+$/.exec(match);
-      const end = trailing ? match.slice(trailing.index) : "";
-      const core = trailing ? match.slice(0, trailing.index) : match;
-      return (replacementForUrl(core, cdn) ?? core) + end;
-    }
-  );
+  let out = text;
+  if (hasS3) {
+    out = out.replace(
+      /https?:\/\/sarveda-media\.s3(?:\.us-east-1)?\.amazonaws\.com\/[^\s"'<>\\]*/gi,
+      (match) => {
+        const trailing = /[),.;]+$/.exec(match);
+        const end = trailing ? match.slice(trailing.index) : "";
+        const core = trailing ? match.slice(0, trailing.index) : match;
+        return (replacementForUrl(core, cdn) ?? core) + end;
+      }
+    );
+  }
+  if (hasLegacy) {
+    out = out.replace(
+      /https?:\/\/(?:www\.)?sarveda\.com\/wp-content\/uploads\//gi,
+      `${cdn}/media/wp/uploads/`
+    );
+  }
+  if (out.includes("[video")) out = expandVideoShortcode(out);
+  return out;
 }
 
 export function rewritePublicMediaDeep(

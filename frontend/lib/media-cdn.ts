@@ -46,6 +46,10 @@ export function resolveMediaUrl(url: string | null | undefined): string | null {
   const trimmed = url.trim();
   if (WP_UPLOADS_RE.test(trimmed)) {
     const rel = trimmed.replace(WP_UPLOADS_RE, "");
+    const cdn = mediaCdnBase();
+    if (cdn && !cdn.includes("sarveda-media.s3.")) {
+      return `${cdn}/media/wp/uploads/${rel}`;
+    }
     return `/api/media/legacy-uploads/${rel}`;
   }
   const cdn = mediaCdnBase();

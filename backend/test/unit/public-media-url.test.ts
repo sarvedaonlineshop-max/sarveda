@@ -42,6 +42,14 @@ describe("rewritePublicMediaInText", () => {
     expect(out).toContain("https://sarveda-media.s3.amazonaws.com/invoices/x.pdf");
   });
 
+  it("points old WordPress upload links and video shortcodes at CloudFront", () => {
+    const shortcode =
+      '[video width="1080" height="1920" mp4="https://sarveda.com/wp-content/uploads/2025/08/rhythm-course-v1.2.mp4"][/video]';
+    expect(rewritePublicMediaInText(shortcode, CDN)).toBe(
+      `<video controls playsinline preload="metadata" src="${CDN}/media/wp/uploads/2025/08/rhythm-course-v1.2.mp4"></video>`
+    );
+  });
+
   it("does nothing until the CDN base is set", () => {
     const url = "https://sarveda-media.s3.amazonaws.com/media/a.jpg";
     expect(rewritePublicMediaInText(url, "")).toBe(url);
