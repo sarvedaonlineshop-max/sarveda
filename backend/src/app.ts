@@ -9,7 +9,7 @@ import helmet from "helmet";
 import passport from "passport";
 
 import { getCorsOrigins, isAllowedCorsOrigin } from "./config/corsOrigins";
-import { cdnBaseUrl, rewritePublicMediaInText } from "./config/public-media-url";
+import { cdnBaseUrl, rewritePublicMediaDeep, rewritePublicMediaInText } from "./config/public-media-url";
 import { prisma } from "./config/db";
 import { getRedisConnection } from "./config/redisConnection";
 import { errorHandler } from "./middleware/errorHandler";
@@ -301,9 +301,12 @@ app.use((req, res, next) => {
     next();
     return;
   }
+  const origJson = res.json.bind(res);
+  res.json = ((body?: unknown) =>
+    origJson(rewritePublicMediaDeep(body, process.env.AWS_CLOUDFRONT_URL))) as typeof res.json;
   const origSend = res.send.bind(res);
   res.send = ((body?: unknown) => {
-    if (typeof body === "string" && body.includes("sarveda-media.s3.")) {
+    if (typeof body === "string" && (body.includes("sarveda-media.s3.") || body.includes("/wp-content/uploads/") || body.includes("[video"))) {
       return origSend(rewritePublicMediaInText(body, process.env.AWS_CLOUDFRONT_URL));
     }
     return origSend(body);
