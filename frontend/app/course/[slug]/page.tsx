@@ -61,7 +61,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   if (!course) return { title: "Course" };
   const title = course.seoTitle || course.title;
   const description = metaDescription(course.seoDescription || course.shortDescription || course.description);
-  const ogImage = coursePosterUrl(course);
+  const ogImage = resolveMediaUrl(coursePosterUrl(course));
   return {
     title, description,
     openGraph: { title, description, images: ogImage ? [{ url: ogImage }] : undefined, siteName: "Sarveda" },
@@ -87,7 +87,7 @@ export default async function CourseDetailPage({ params }: Props) {
     { name: course.title, url: absoluteUrl(`/course/${course.slug}`) }
   ];
 
-  const backgroundUrl = courseBackgroundUrl(course);
+  const backgroundUrl = resolveMediaUrl(courseBackgroundUrl(course));
   const posterUrl = extra.posterUrl?.trim() || course.imageUrl || null;
   const videoUrl = course.videoUrl || extra.videoLink || null;
   const videoSource = videoUrl ? parseVideoSource(videoUrl) : null;

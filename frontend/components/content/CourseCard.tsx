@@ -12,6 +12,7 @@ import {
   parseCourseTeachers
 } from "@/lib/content-meta";
 import { coursePriceForZone } from "@/lib/course-price";
+import { resolveMediaUrl } from "@/lib/media-cdn";
 import { usePricingZone } from "@/hooks/usePricingZone";
 
 import {
@@ -41,7 +42,7 @@ export function CourseCard({ course, compact = false }: Props) {
   const dateRange = s && e && s !== e ? `${s} – ${e}` : s ?? null;
   const duration = formatCourseDuration(extra);
   const tagLabel = courseCardTypeLabel(extra);
-  const poster = coursePosterUrl(course);
+  const poster = resolveMediaUrl(coursePosterUrl(course));
   const subtitle = course.shortDescription?.trim() || null;
   const ref = useRef<HTMLAnchorElement>(null);
 

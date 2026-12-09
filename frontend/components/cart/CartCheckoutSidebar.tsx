@@ -5,6 +5,7 @@ import Link from "next/link";
 
 import { CartLineQuantity } from "@/components/cart/CartLineQuantity";
 import { cartLineKey, type CartApiItem } from "@/lib/cart-api";
+import { resolveMediaUrl } from "@/lib/media-cdn";
 import { formatCartLineMoney, formatCartMoney } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
@@ -32,7 +33,7 @@ function CompactLine({ line, currency }: { line: CartApiItem; currency: string }
           className="relative h-12 w-12 shrink-0 overflow-hidden rounded border border-stone-100 bg-stone-50"
         >
           {line.primaryImageUrl ? (
-            <Image src={line.primaryImageUrl} alt="" fill className="object-cover" sizes="48px" unoptimized />
+            <Image src={resolveMediaUrl(line.primaryImageUrl) ?? line.primaryImageUrl} alt="" fill className="object-cover" sizes="48px" unoptimized />
           ) : null}
         </Link>
         <div className="min-w-0 flex-1">

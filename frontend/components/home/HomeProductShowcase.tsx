@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 
+import { resolveMediaUrl } from "@/lib/media-cdn";
 import type { ProductListItem } from "@/lib/types";
 import { blockProductImageContextMenu, productImageClassName } from "@/lib/product-image-guard";
 
@@ -64,7 +65,7 @@ export function HomeProductShowcase({ products }: Props) {
             onContextMenu={blockProductImageContextMenu}
           >
             <Image
-              src={slide.primaryImageUrl as string}
+              src={resolveMediaUrl(slide.primaryImageUrl) ?? (slide.primaryImageUrl as string)}
               alt={slide.name}
               fill
               className={`object-cover ${productImageClassName}`}

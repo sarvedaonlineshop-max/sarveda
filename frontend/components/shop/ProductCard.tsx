@@ -14,6 +14,7 @@ import {
 } from "@/lib/currency";
 import { discountPercentOff, formatMinorFromPaise } from "@/lib/money";
 import { blockProductImageContextMenu, productImageClassName } from "@/lib/product-image-guard";
+import { resolveMediaUrl } from "@/lib/media-cdn";
 import { productListBadges } from "@/lib/product-badges";
 import { saveShopScroll } from "@/lib/shop-scroll-restore";
 import type { ProductListItem } from "@/lib/types";
@@ -111,7 +112,7 @@ export function ProductCard({
     if (!hovering) setHoverIndex(0);
   }, [hovering]);
 
-  const activeImage = images[hoverIndex] ?? images[0] ?? null;
+  const activeImage = resolveMediaUrl(images[hoverIndex] ?? images[0] ?? null);
 
   const card = (
     <article

@@ -1,3 +1,4 @@
+import { resolveMediaUrl } from "./media-cdn";
 import type { ProductDetail, ProductVariantDetail } from "./types";
 import { absoluteUrl } from "./site";
 import { isVariantCustomerSellable } from "./variant-utils";
@@ -27,7 +28,9 @@ function variantOffer(product: ProductDetail, variant: ProductVariantDetail) {
 }
 
 export function productJsonLd(product: ProductDetail) {
-  const images = product.images.map((i) => i.url).filter(Boolean);
+  const images = product.images
+    .map((i) => resolveMediaUrl(i.url) ?? i.url)
+    .filter(Boolean);
   const price = product.variants.find((v) => v.isDefault) ?? product.variants[0];
   const offers = product.variants.map((variant) => variantOffer(product, variant));
 
@@ -76,7 +79,7 @@ export function courseJsonLd(course: CourseDetail) {
           availability: "https://schema.org/InStock"
         }
       : undefined;
-  const poster = coursePosterUrl(course);
+  const poster = resolveMediaUrl(coursePosterUrl(course));
 
   return {
     "@context": "https://schema.org",
@@ -106,7 +109,7 @@ export function eventJsonLd(event: EventDetail) {
     "@type": "Event",
     name: event.title,
     description: event.seoDescription || event.shortDescription || undefined,
-    image: event.imageUrl ? [event.imageUrl] : undefined,
+    image: event.imageUrl ? [resolveMediaUrl(event.imageUrl) ?? event.imageUrl] : undefined,
     startDate: event.startDate,
     endDate: event.endDate ?? undefined,
     eventAttendanceMode: event.isOnline

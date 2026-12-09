@@ -9,6 +9,7 @@ import helmet from "helmet";
 import passport from "passport";
 
 import { getCorsOrigins, isAllowedCorsOrigin } from "./config/corsOrigins";
+import { cdnBaseUrl, rewritePublicMediaInText } from "./config/public-media-url";
 import { prisma } from "./config/db";
 import { getRedisConnection } from "./config/redisConnection";
 import { errorHandler } from "./middleware/errorHandler";
@@ -265,6 +266,50 @@ app.use(
     skip: (req) => isLoopback(req)
   })
 );
+
+const PUBLIC_MEDIA_PREFIXES = [
+  "/api/products",
+  "/api/merchant",
+  "/api/categories",
+  "/api/courses",
+  "/api/events",
+  "/api/vaidyas",
+  "/api/mentors",
+  "/api/retreats",
+  "/api/offers",
+  "/api/pages",
+  "/api/blog",
+  "/api/cart",
+  "/api/orders",
+  "/api/chat",
+  "/api/testimonials",
+  "/api/reviews",
+  "/api/search",
+  "/api/app"
+];
+
+app.use((req, res, next) => {
+  if (!cdnBaseUrl(process.env.AWS_CLOUDFRONT_URL)) {
+    next();
+    return;
+  }
+  const path = req.path;
+  const listed = PUBLIC_MEDIA_PREFIXES.some(
+    (prefix) => path === prefix || path.startsWith(`${prefix}/`)
+  );
+  if (!listed) {
+    next();
+    return;
+  }
+  const origSend = res.send.bind(res);
+  res.send = ((body?: unknown) => {
+    if (typeof body === "string" && body.includes("sarveda-media.s3.")) {
+      return origSend(rewritePublicMediaInText(body, process.env.AWS_CLOUDFRONT_URL));
+    }
+    return origSend(body);
+  }) as typeof res.send;
+  next();
+});
 
 app.use("/api/auth", authRouter);
 app.use("/api/products", productsRoutes);

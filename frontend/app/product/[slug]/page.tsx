@@ -10,6 +10,7 @@ import { fetchAllProductSlugs, fetchPairWithProducts, fetchProductBySlug, skipBu
 import { JsonLd } from "@/components/seo/JsonLd";
 import { breadcrumbJsonLd, productJsonLd } from "@/lib/seo-product";
 import { htmlToPlainText } from "@/lib/sanitize-html";
+import { resolveMediaUrl } from "@/lib/media-cdn";
 import { absoluteUrl, canonical, isProductionSite } from "@/lib/site";
 
 function productMetaDescription(raw: string | null | undefined): string | undefined {
@@ -52,14 +53,18 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       url: canonical(`/product/${params.slug}`),
       title,
       description,
-      images: product.images[0]?.url ? [{ url: product.images[0].url }] : undefined,
+      images: product.images[0]?.url
+        ? [{ url: resolveMediaUrl(product.images[0].url) ?? product.images[0].url }]
+        : undefined,
       siteName: "Sarveda"
     },
     twitter: {
       card: "summary_large_image",
       title,
       description,
-      images: product.images[0]?.url ? [product.images[0].url] : ["/og-default.jpg"]
+      images: product.images[0]?.url
+        ? [resolveMediaUrl(product.images[0].url) ?? product.images[0].url]
+        : ["/og-default.jpg"]
     },
     robots: isProductionSite() ? { index: true, follow: true } : { index: false, follow: false },
     alternates: {

@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 
 import { SlideDrawer } from "@/components/ui/SlideDrawer";
 import { cartLineKey, cartRemove, cartUpdate, type CartApiItem } from "@/lib/cart-api";
+import { resolveMediaUrl } from "@/lib/media-cdn";
 import { formatCartLineMoney, formatCartMoney } from "@/lib/money";
 
 import { useCartData } from "./CartProvider";
@@ -138,7 +139,7 @@ export function CartDrawer({ open, onClose }: Props) {
                 >
                   {line.primaryImageUrl ? (
                     <Image
-                      src={line.primaryImageUrl}
+                      src={resolveMediaUrl(line.primaryImageUrl) ?? line.primaryImageUrl}
                       alt=""
                       fill
                       className="object-cover"

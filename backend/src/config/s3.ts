@@ -1,6 +1,7 @@
 import { GetBucketLocationCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 
 import { logger } from "./logger";
+import { cdnBaseUrl, isPublicCatalogKey } from "./public-media-url";
 
 let client: S3Client | null = null;
 let clientRegion: string | null = null;
@@ -65,8 +66,8 @@ function s3Client(): S3Client | null {
 }
 
 function publicUrlForKey(key: string): string {
-  const cdn = process.env.AWS_CLOUDFRONT_URL?.trim()?.replace(/\/$/, "");
-  if (cdn) return `${cdn}/${key}`;
+  const cdn = cdnBaseUrl(process.env.AWS_CLOUDFRONT_URL);
+  if (cdn && isPublicCatalogKey(key)) return `${cdn}/${key}`;
   const bucket = bucketName();
   const region = s3Region();
   if (!bucket) return key;

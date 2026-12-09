@@ -14,6 +14,7 @@
 import { Prisma, type ProductType } from "@prisma/client";
 
 import { prisma } from "../../config/db";
+import { rewritePublicMediaInText } from "../../config/public-media-url";
 import { merchantFeedAvailability } from "../inventory/variant-fulfillment-availability";
 import { merchantIdFromWooOfferId } from "../products/merchantIdentityBackfill";
 
@@ -205,12 +206,15 @@ export function normalizeAbsoluteHttpsImageUrl(
 ): string | null {
   const t = (raw || "").trim();
   if (!t) return null;
-  if (/^https:\/\//i.test(t)) return t;
-  if (/^http:\/\//i.test(t)) return t.replace(/^http:\/\//i, "https://");
-  if (t.startsWith("//")) return `https:${t}`;
-  const cdn = (env.AWS_CLOUDFRONT_URL || env.NEXT_PUBLIC_MEDIA_CDN_URL || "").replace(/\/$/, "");
-  if (cdn && t.startsWith("/")) return `${cdn}${t}`;
-  if (cdn && !t.includes("://")) return `${cdn}/${t.replace(/^\//, "")}`;
+  const cdn = env.AWS_CLOUDFRONT_URL || env.NEXT_PUBLIC_MEDIA_CDN_URL || "";
+  if (/^https:\/\//i.test(t)) return rewritePublicMediaInText(t, cdn);
+  if (/^http:\/\//i.test(t)) {
+    return rewritePublicMediaInText(t.replace(/^http:\/\//i, "https://"), cdn);
+  }
+  if (t.startsWith("//")) return rewritePublicMediaInText(`https:${t}`, cdn);
+  const base = cdn.replace(/\/$/, "");
+  if (base && t.startsWith("/")) return `${base}${t}`;
+  if (base && !t.includes("://")) return `${base}/${t.replace(/^\//, "")}`;
   return null;
 }
 
