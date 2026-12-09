@@ -27,6 +27,11 @@ export function isAdsReportAdmin(email: string | null | undefined): boolean {
   return staffMenuKind(email) === "ads";
 }
 
+/** Varun keeps the order desk and also opens the store dashboard. Santhosh does not. */
+export function staffSeesDashboard(email: string | null | undefined): boolean {
+  return norm(email) === "varun@sarveda.com";
+}
+
 export function staffMenuHome(email: string | null | undefined): string | null {
   switch (staffMenuKind(email)) {
     case "catalog":
@@ -82,7 +87,9 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
   const profile = under(path, "/admin/profile");
 
   if (kind === "catalog") return courses || products || tasks || profile;
+  const dashboard = staffSeesDashboard(email) && path === "/admin";
   return (
+    dashboard ||
     courses ||
     products ||
     tasks ||
@@ -102,6 +109,16 @@ function profileCall(method: string, path: string): boolean {
 /** Opens the embedded Tasks app from the admin cookie. Every limited menu includes Tasks. */
 function tasksSessionCall(method: string, path: string): boolean {
   return method === "POST" && path === "/api/complaints/auth/from-admin";
+}
+
+function dashboardCall(email: string | null | undefined, method: string, path: string): boolean {
+  if (!staffSeesDashboard(email) || method !== "GET") return false;
+  return (
+    path === "/api/admin/dashboard" ||
+    path === "/api/admin/dashboard/shopper-funnel" ||
+    path === "/api/admin/visitors/today" ||
+    path === "/api/admin/visitors/today/detail"
+  );
 }
 
 function productApi(method: string, path: string): boolean {
@@ -130,6 +147,7 @@ export function staffAdminRequestAllowed(email: string | null | undefined, metho
   if (profileCall(verb, path)) return true;
   if (tasksSessionCall(verb, path)) return true;
   if (verb === "GET" && path === "/api/admin/notifications") return true;
+  if (dashboardCall(email, verb, path)) return true;
 
   if (kind === "store-without-insights") {
     if (under(path, "/api/admin/dashboard")) return false;

@@ -40,7 +40,7 @@ import { useAdminNavOptional } from "@/components/admin/AdminNavContext";
 import { useAdminUser, useIsSuperAdmin } from "@/components/admin/AdminUserContext";
 import { deskOnlyAdminHome, isDeskOnlyAdmin } from "@/lib/desk-only-access";
 import { isReportsOnlyAdmin, reportsOnlyAdminHome } from "@/lib/reports-only-access";
-import { staffMenuHome, staffMenuKind } from "@/lib/staff-menu-access";
+import { staffMenuHome, staffMenuKind, staffSeesDashboard } from "@/lib/staff-menu-access";
 import { adminTheme as t } from "@/lib/admin-theme";
 import {
   applySidebarHover,
@@ -249,6 +249,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     const courses = primaryNav.find((item) => item.href.includes("type=courses"));
     return (
       <NavGroup label="Main Menu">
+        {staffSeesDashboard(adminUser?.email) && primaryNav[0] ? (
+          <NavLink item={primaryNav[0]} {...linkProps} />
+        ) : null}
         {menuKind === "orders-desk" ? (
           <>
             <AdminChatsSidebarLink onNavigate={onNavigate} placedNextToShipments />

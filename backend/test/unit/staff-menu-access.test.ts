@@ -30,7 +30,13 @@ describe("staff menus", () => {
   it("gives Santhosh and Varun the order desk plus catalog", () => {
     expect(staffAllowsPage("santhosh@sarveda.com", "/admin/chats")).toBe(true);
     expect(staffAllowsPage("varun@sarveda.com", "/admin/inventory")).toBe(true);
+    expect(staffAllowsPage("varun@sarveda.com", "/admin")).toBe(true);
+    expect(staffAllowsPage("santhosh@sarveda.com", "/admin")).toBe(false);
+    expect(staffAllowsPage("varun@sarveda.com", "/admin/analytics")).toBe(false);
     expect(staffAllowsPage("varun@sarveda.com", "/admin/reports")).toBe(false);
+    expect(staffAdminRequestAllowed("varun@sarveda.com", "GET", "/api/admin/dashboard")).toBe(true);
+    expect(staffAdminRequestAllowed("varun@sarveda.com", "GET", "/api/admin/dashboard/shopper-funnel")).toBe(true);
+    expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/dashboard")).toBe(false);
     expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/enquiries")).toBe(true);
     expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/crm/sales-quotes")).toBe(true);
     expect(staffAdminRequestAllowed("varun@sarveda.com", "GET", "/api/admin/customers")).toBe(false);

@@ -27,6 +27,11 @@ export function isAdsReportAdmin(email: string | null | undefined): boolean {
   return staffMenuKind(email) === "ads";
 }
 
+/** Varun keeps the order desk and also opens the store dashboard. Santhosh does not. */
+export function staffSeesDashboard(email: string | null | undefined): boolean {
+  return norm(email) === "varun@sarveda.com";
+}
+
 export function staffMenuHome(email: string | null | undefined): string | null {
   switch (staffMenuKind(email)) {
     case "catalog":
@@ -82,7 +87,9 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
   const profile = under(path, "/admin/profile");
 
   if (kind === "catalog") return courses || products || tasks || profile;
+  const dashboard = staffSeesDashboard(email) && path === "/admin";
   return (
+    dashboard ||
     courses ||
     products ||
     tasks ||
