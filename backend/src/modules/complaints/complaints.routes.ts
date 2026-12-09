@@ -938,6 +938,13 @@ router.post("/auth/from-admin", requireAdmin, async (req, res, next) => {
       role: admin.role ?? "ADMIN",
       complaintRole: whitelist.role
     });
+    const stored = await prisma.user.findUnique({
+      where: { id: admin.id },
+      select: { phone: true }
+    });
+    const digits = (stored?.phone ?? "").replace(/\D/g, "");
+    const phone =
+      digits.startsWith("91") && digits.length === 12 ? digits.slice(2) : stored?.phone ?? null;
     res.json({
       success: true,
       data: {
@@ -946,7 +953,7 @@ router.post("/auth/from-admin", requireAdmin, async (req, res, next) => {
           id: admin.id,
           email,
           name: admin.name ?? whitelist.name,
-          phone: null,
+          phone,
           complaintRole: whitelist.role
         }
       }
