@@ -3,6 +3,11 @@ import { ExpenseStatus, PurchaseOrderStatus, VendorBillStatus } from "@prisma/cl
 import { z } from "zod";
 
 import { prisma } from "../../config/db";
+import {
+  canRequestPurchaseApproval,
+  renderPurchaseOrderPdf,
+  requestPurchaseOrderApproval
+} from "./purchase-order-approval.service";
 import { generateBillNumber, generatePoNumber } from "./purchases-number";
 import {
   billInclude,
@@ -66,6 +71,7 @@ export const createPoSchema = z.object({
   paymentTerms: z.string().max(100).optional().nullable(),
   shipmentPreference: z.string().max(200).optional().nullable(),
   reverseCharge: z.boolean().optional(),
+  fulfillment: z.enum(["DROPSHIP", "WAREHOUSE"]),
   pickupLocationId: z.string().uuid().optional().nullable(),
   taxTreatment: z.string().max(100).optional().nullable(),
   notes: z.string().max(5000).optional().nullable(),
@@ -307,7 +313,7 @@ export async function createPurchaseOrder(req: Request, res: Response, next: Nex
     const body = req.body as z.infer<typeof createPoSchema>;
     const { enriched, totals } = await buildPoLines(body.lines as LineInput[]);
     const poNumber = await generatePoNumber();
-    const status = body.status ?? "DRAFT";
+    const status = "DRAFT";
     const finalTotal = sumDocumentTotals(enriched, {
       discountPercent: body.discountPercent ?? 0,
       adjustmentInPaise: body.adjustmentInPaise ?? 0
@@ -317,13 +323,14 @@ export async function createPurchaseOrder(req: Request, res: Response, next: Nex
         poNumber,
         vendorId: body.vendorId,
         status,
+        fulfillment: body.fulfillment,
+        pickupLocationId: body.fulfillment === "DROPSHIP" ? null : body.pickupLocationId || null,
         referenceNumber: body.referenceNumber?.trim() || null,
         orderDate: parseDate(body.orderDate ?? undefined),
         expectedDeliveryDate: body.expectedDeliveryDate ? parseDate(body.expectedDeliveryDate) : null,
         paymentTerms: body.paymentTerms?.trim() || null,
         shipmentPreference: body.shipmentPreference?.trim() || null,
         reverseCharge: body.reverseCharge ?? false,
-        pickupLocationId: body.pickupLocationId || null,
         taxTreatment: body.taxTreatment?.trim() || "At Transaction Level",
         notes: body.notes?.trim() || null,
         termsAndConditions: body.termsAndConditions?.trim() || null,
@@ -365,11 +372,66 @@ export async function updatePurchaseOrder(req: Request, res: Response, next: Nex
       res.status(404).json({ success: false, error: "Purchase order not found", code: "NOT_FOUND" });
       return;
     }
-    if (existing.status === "RECEIVED" || existing.status === "CANCELLED") {
-      res.status(400).json({ success: false, error: "Cannot edit a received or cancelled PO", code: "INVALID_STATE" });
+    const locked = existing.status === "SENT" || existing.status === "PARTIALLY_RECEIVED" || existing.status === "RECEIVED" || existing.status === "CANCELLED";
+    const body = req.body as z.infer<typeof updatePoSchema>;
+    const contentTouched =
+      body.lines !== undefined ||
+      body.vendorId !== undefined ||
+      body.fulfillment !== undefined ||
+      body.referenceNumber !== undefined ||
+      body.orderDate !== undefined ||
+      body.expectedDeliveryDate !== undefined ||
+      body.paymentTerms !== undefined ||
+      body.shipmentPreference !== undefined ||
+      body.reverseCharge !== undefined ||
+      body.pickupLocationId !== undefined ||
+      body.taxTreatment !== undefined ||
+      body.notes !== undefined ||
+      body.termsAndConditions !== undefined ||
+      body.discountPercent !== undefined ||
+      body.adjustmentInPaise !== undefined;
+    const actorEmail = req.authUser?.email ?? "";
+    if ((contentTouched || body.status === "SENT") && !canRequestPurchaseApproval(actorEmail)) {
+      res.status(403).json({
+        success: false,
+        error: "Only Shiva or Accounts can edit or share a purchase order.",
+        code: "FORBIDDEN"
+      });
       return;
     }
-    const body = req.body as z.infer<typeof updatePoSchema>;
+    if (contentTouched && locked) {
+      res.status(400).json({ success: false, error: "This purchase order can no longer be edited.", code: "INVALID_STATE" });
+      return;
+    }
+    if (contentTouched && body.status === "SENT") {
+      res.status(400).json({
+        success: false,
+        error: "Save the changes first, then request approval again.",
+        code: "INVALID_STATE"
+      });
+      return;
+    }
+    if (body.status === "SENT") {
+      if (existing.approvalStatus !== "APPROVED") {
+        res.status(400).json({
+          success: false,
+          error: "Arjun has not approved this purchase order yet.",
+          code: "NOT_APPROVED"
+        });
+        return;
+      }
+      if (existing.status !== "DRAFT") {
+        res.status(400).json({ success: false, error: "This purchase order has already been shared.", code: "INVALID_STATE" });
+        return;
+      }
+    } else if (body.status && body.status !== existing.status) {
+      res.status(400).json({
+        success: false,
+        error: "Share with vendor is available after Arjun approves.",
+        code: "INVALID_STATE"
+      });
+      return;
+    }
     const data: Record<string, unknown> = {};
     if (body.referenceNumber !== undefined) data.referenceNumber = body.referenceNumber?.trim() || null;
     if (body.orderDate) data.orderDate = parseDate(body.orderDate);
@@ -377,12 +439,22 @@ export async function updatePurchaseOrder(req: Request, res: Response, next: Nex
     if (body.paymentTerms !== undefined) data.paymentTerms = body.paymentTerms?.trim() || null;
     if (body.shipmentPreference !== undefined) data.shipmentPreference = body.shipmentPreference?.trim() || null;
     if (body.reverseCharge !== undefined) data.reverseCharge = body.reverseCharge;
-    if (body.pickupLocationId !== undefined) data.pickupLocationId = body.pickupLocationId || null;
+    if (body.fulfillment) {
+      data.fulfillment = body.fulfillment;
+      if (body.fulfillment === "DROPSHIP") data.pickupLocationId = null;
+    }
+    if (body.pickupLocationId !== undefined && (body.fulfillment ?? existing.fulfillment) !== "DROPSHIP") {
+      data.pickupLocationId = body.pickupLocationId || null;
+    }
     if (body.taxTreatment !== undefined) data.taxTreatment = body.taxTreatment?.trim() || null;
     if (body.notes !== undefined) data.notes = body.notes?.trim() || null;
     if (body.termsAndConditions !== undefined) data.termsAndConditions = body.termsAndConditions?.trim() || null;
-    if (body.status !== undefined) data.status = body.status;
+    if (body.status === "SENT") data.status = "SENT";
     if (body.vendorId) data.vendorId = body.vendorId;
+    if (contentTouched && (existing.approvalStatus === "PENDING" || existing.approvalStatus === "APPROVED")) {
+      data.approvalStatus = "NOT_REQUESTED";
+      data.approvalDecidedAt = null;
+    }
 
     if (body.lines) {
       const { enriched, totals } = await buildPoLines(body.lines as LineInput[]);
@@ -419,6 +491,29 @@ export async function updatePurchaseOrder(req: Request, res: Response, next: Nex
     await prisma.purchaseOrder.update({ where: { id }, data });
     const item = await prisma.purchaseOrder.findUnique({ where: { id }, include: poInclude });
     res.json({ success: true, data: { item } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function requestPurchaseOrderApprovalHandler(req: Request, res: Response) {
+  try {
+    await requestPurchaseOrderApproval(req.params.id, req.authUser?.email ?? "");
+    const item = await prisma.purchaseOrder.findUnique({ where: { id: req.params.id }, include: poInclude });
+    res.json({ success: true, data: { item } });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Could not request approval";
+    const status = msg.includes("Only Shiva") ? 403 : 400;
+    res.status(status).json({ success: false, error: msg, code: msg.includes("WhatsApp") ? "WHATSAPP_WINDOW" : "APPROVAL_FAILED" });
+  }
+}
+
+export async function downloadPurchaseOrderPdf(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { poNumber, pdf } = await renderPurchaseOrderPdf(req.params.id);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="${poNumber}.pdf"`);
+    res.send(pdf);
   } catch (err) {
     next(err);
   }

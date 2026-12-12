@@ -37,6 +37,7 @@ export default function NewPurchaseOrderPage() {
   const [vendors, setVendors] = useState<VendorRow[]>([]);
   const [locations, setLocations] = useState<AdminPickupLocationRow[]>([]);
   const [vendorId, setVendorId] = useState("");
+  const [fulfillment, setFulfillment] = useState<"" | "DROPSHIP" | "WAREHOUSE">("");
   const [pickupLocationId, setPickupLocationId] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
   const [paymentTerms, setPaymentTerms] = useState("Due on Receipt");
@@ -87,9 +88,13 @@ export default function NewPurchaseOrderPage() {
     setSearchQ((s) => ({ ...s, [idx]: item.itemName }));
   }
 
-  async function save(asSent: boolean) {
+  async function save() {
     if (!vendorId) {
       setErr("Select a vendor");
+      return;
+    }
+    if (fulfillment !== "DROPSHIP" && fulfillment !== "WAREHOUSE") {
+      setErr("Choose dropshipping or To Sarveda warehouse");
       return;
     }
     const validLines = lines.filter((l) => l.itemName.trim() && l.quantity > 0);
@@ -102,13 +107,13 @@ export default function NewPurchaseOrderPage() {
     try {
       const { item } = await postPurchaseOrder({
         vendorId,
-        pickupLocationId: pickupLocationId || null,
+        fulfillment,
+        pickupLocationId: fulfillment === "WAREHOUSE" ? pickupLocationId || null : null,
         referenceNumber: referenceNumber || null,
         paymentTerms,
         expectedDeliveryDate: expectedDeliveryDate || null,
         notes: notes || null,
         termsAndConditions: terms || null,
-        status: asSent ? "SENT" : "DRAFT",
         lines: validLines.map((l) => ({
           variantId: l.variantId,
           itemName: l.itemName,
@@ -187,22 +192,56 @@ export default function NewPurchaseOrderPage() {
         </label>
       </FormSection>
 
-      <FormSection compact title="Delivery Details" description="Where goods will be received.">
-        <label className={`${fieldLabelClass()} sm:col-span-2`}>
-          Receiving warehouse
-          <select
-            className={accountingInputClass()}
-            value={pickupLocationId}
-            onChange={(e) => setPickupLocationId(e.target.value)}
-          >
-            <option value="">Select location</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
-          </select>
-        </label>
+      <FormSection
+        compact
+        title="Ship to"
+        description="Dropshipping keeps the customer address off the purchase order. Warehouse delivery prints the Sarveda warehouse address."
+      >
+        <fieldset className={`${fieldLabelClass()} sm:col-span-2`}>
+          <legend className="mb-2 text-sm font-semibold text-[#2c2420]">Fulfilment *</legend>
+          <label className="mb-2 flex items-start gap-2 text-sm text-[#2c2420]">
+            <input
+              type="radio"
+              name="fulfillment"
+              className="mt-1"
+              checked={fulfillment === "DROPSHIP"}
+              onChange={() => setFulfillment("DROPSHIP")}
+            />
+            <span>
+              Dropshipping. The PDF says the vendor ships to the customer. The customer address is not printed. You share the shipping label separately.
+            </span>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-[#2c2420]">
+            <input
+              type="radio"
+              name="fulfillment"
+              className="mt-1"
+              checked={fulfillment === "WAREHOUSE"}
+              onChange={() => setFulfillment("WAREHOUSE")}
+            />
+            <span>To Sarveda warehouse. The PDF includes the warehouse address.</span>
+          </label>
+        </fieldset>
+        {fulfillment === "WAREHOUSE" ? (
+          <label className={`${fieldLabelClass()} sm:col-span-2`}>
+            Receiving warehouse
+            <select
+              className={accountingInputClass()}
+              value={pickupLocationId}
+              onChange={(e) => setPickupLocationId(e.target.value)}
+            >
+              <option value="">Rasudhi warehouse, Mysore</option>
+              {locations.map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <span className="mt-1 block text-xs font-normal text-[#8a7060]">
+              Leave this on Rasudhi warehouse unless the goods should go to a different Sarveda pickup location.
+            </span>
+          </label>
+        ) : null}
       </FormSection>
 
       <AccountingSectionCard className="!p-0 overflow-hidden">
@@ -362,18 +401,10 @@ export default function NewPurchaseOrderPage() {
         <button
           type="button"
           disabled={busy}
-          onClick={() => void save(true)}
+          onClick={() => void save()}
           className={accountingButtonClass("primary")}
         >
-          {busy ? "Saving…" : "Create Purchase Order"}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => void save(false)}
-          className={accountingButtonClass("secondary")}
-        >
-          Save Draft
+          {busy ? "Saving…" : "Save purchase order"}
         </button>
         <Link href="/admin/purchases/purchase-orders" className={accountingButtonClass("secondary")}>
           Cancel

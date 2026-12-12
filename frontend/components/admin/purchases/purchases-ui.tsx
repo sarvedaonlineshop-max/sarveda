@@ -127,6 +127,29 @@ export function poStatusLabel(status: string): string {
   return map[status] ?? status.replace(/_/g, " ");
 }
 
+export function poApprovalLabel(status: string | null | undefined): string {
+  const map: Record<string, string> = {
+    NOT_REQUESTED: "Not requested",
+    PENDING: "Waiting for Arjun",
+    APPROVED: "Approved",
+    NEEDS_UPDATE: "Requires update",
+    DENIED: "Denied"
+  };
+  return map[status ?? ""] ?? "Not requested";
+}
+
+export function poApprovalTone(status: string | null | undefined): AccountingBadgeTone {
+  if (status === "APPROVED") return "success";
+  if (status === "PENDING") return "info";
+  if (status === "NEEDS_UPDATE") return "warning";
+  if (status === "DENIED") return "error";
+  return "neutral";
+}
+
+export function poFulfillmentLabel(fulfillment: string | null | undefined): string {
+  return fulfillment === "DROPSHIP" ? "Dropshipping" : "To Sarveda warehouse";
+}
+
 export function poStatusTone(status: string): AccountingBadgeTone {
   if (status === "RECEIVED") return "success";
   if (status === "PARTIALLY_RECEIVED" || status === "SENT") return "info";

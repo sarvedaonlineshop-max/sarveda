@@ -3,11 +3,15 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { useAdminUser } from "@/components/admin/AdminUserContext";
 import {
+  canRequestPurchaseApproval,
+  downloadPurchaseOrderPdf,
   fetchPurchaseOrder,
   formatInrPaise,
   patchPurchaseOrder,
   receivePurchaseOrder,
+  requestPurchaseOrderApproval,
   type PoLine,
   type PurchaseOrderRow
 } from "@/lib/purchases-api";
@@ -22,6 +26,9 @@ import {
   accountingInputClass,
   fmtPurchasesDate,
   moneyClass,
+  poApprovalLabel,
+  poApprovalTone,
+  poFulfillmentLabel,
   poStatusLabel,
   poStatusTone,
   purchasesTd,
@@ -31,6 +38,8 @@ import {
 export default function PurchaseOrderDetailPage() {
   const params = useParams();
   const id = String(params.id);
+  const me = useAdminUser();
+  const canAct = canRequestPurchaseApproval(me?.email);
   const [po, setPo] = useState<PurchaseOrderRow | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,13 +64,41 @@ export default function PurchaseOrderDetailPage() {
     void load();
   }, [load]);
 
-  async function markSent() {
+  async function requestApproval() {
     setBusy(true);
+    setErr(null);
     try {
+      await requestPurchaseOrderApproval(id);
+      await load();
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not request approval");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function shareWithVendor() {
+    setBusy(true);
+    setErr(null);
+    try {
+      if (po) await downloadPurchaseOrderPdf(id, po.poNumber);
       await patchPurchaseOrder(id, { status: "SENT" });
       await load();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : "Update failed");
+      setErr(e instanceof Error ? e.message : "Could not share this purchase order");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function downloadPdf() {
+    if (!po) return;
+    setBusy(true);
+    setErr(null);
+    try {
+      await downloadPurchaseOrderPdf(id, po.poNumber);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not download the PDF");
     } finally {
       setBusy(false);
     }
@@ -96,6 +133,8 @@ export default function PurchaseOrderDetailPage() {
   }
 
   const canReceive = po.status === "SENT" || po.status === "PARTIALLY_RECEIVED";
+  const locked = po.status !== "DRAFT";
+  const approved = po.approvalStatus === "APPROVED";
 
   return (
     <PurchasesPageShell
@@ -103,20 +142,31 @@ export default function PurchaseOrderDetailPage() {
       subtitle={`${po.vendor?.name ?? "Vendor"} · ${fmtPurchasesDate(po.orderDate)}`}
       actions={
         <div className="flex flex-wrap items-center gap-2">
+          <AccountingStatusBadge tone={poApprovalTone(po.approvalStatus)}>
+            {poApprovalLabel(po.approvalStatus)}
+          </AccountingStatusBadge>
           <AccountingStatusBadge tone={poStatusTone(po.status)}>
             {poStatusLabel(po.status)}
           </AccountingStatusBadge>
           <Link href="/admin/purchases/purchase-orders" className={accountingButtonClass("secondary", true)}>
             Back to list
           </Link>
-          {po.status === "DRAFT" ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => void markSent()}
-              className={accountingButtonClass("primary", true)}
-            >
-              {busy ? "Updating…" : "Mark as Issued"}
+          <button type="button" disabled={busy} onClick={() => void downloadPdf()} className={accountingButtonClass("secondary", true)}>
+            Download PDF
+          </button>
+          {canAct && !locked ? (
+            <Link href={`/admin/purchases/purchase-orders/${po.id}/edit`} className={accountingButtonClass("secondary", true)}>
+              Edit
+            </Link>
+          ) : null}
+          {canAct && !locked ? (
+            <button type="button" disabled={busy} onClick={() => void requestApproval()} className={accountingButtonClass("primary", true)}>
+              {busy ? "Sending…" : "Request approval"}
+            </button>
+          ) : null}
+          {canAct && !locked && approved ? (
+            <button type="button" disabled={busy} onClick={() => void shareWithVendor()} className={accountingButtonClass("success", true)}>
+              {busy ? "Sharing…" : "Share with vendor"}
             </button>
           ) : null}
           <Link href="/admin/purchases/bills/new" className={accountingButtonClass("secondary", true)}>
@@ -150,8 +200,9 @@ export default function PurchaseOrderDetailPage() {
         </div>
         <div className="mt-4 grid gap-2 border-t border-[#f0ece6] pt-4 text-sm sm:grid-cols-3">
           <p>
-            <span className="text-[#8a7060]">Warehouse: </span>
-            {po.pickupLocation?.label ?? "—"}
+            <span className="text-[#8a7060]">Ship to: </span>
+            {poFulfillmentLabel(po.fulfillment)}
+            {po.fulfillment === "WAREHOUSE" ? ` · ${po.pickupLocation?.label ?? "Rasudhi warehouse, Mysore"}` : ""}
           </p>
           <p>
             <span className="text-[#8a7060]">Reference: </span>
@@ -163,6 +214,11 @@ export default function PurchaseOrderDetailPage() {
           </p>
         </div>
         {po.notes ? <p className="mt-3 text-sm text-[#4a3f38]">{po.notes}</p> : null}
+        {canAct && !locked ? (
+          <p className="mt-3 text-sm text-[#5c534c]">
+            Request approval sends Arjun the latest PDF on WhatsApp with Approve PO, Update PO, and Deny PO. After he approves, Share with vendor downloads that PDF so you can forward it. If he asks for an update on the phone, edit the order and request approval again.
+          </p>
+        ) : null}
       </AccountingSectionCard>
 
       <AccountingSectionCard className="!p-0 overflow-hidden">

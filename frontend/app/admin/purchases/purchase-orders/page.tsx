@@ -16,6 +16,9 @@ import {
   fieldLabelClass,
   fmtPurchasesDate,
   moneyClass,
+  poApprovalLabel,
+  poApprovalTone,
+  poFulfillmentLabel,
   poStatusLabel,
   poStatusTone,
   purchasesTd,
@@ -102,8 +105,10 @@ export default function PurchaseOrdersPage() {
                 <th className={purchasesTh()}>PO Number</th>
                 <th className={purchasesTh()}>Date</th>
                 <th className={purchasesTh()}>Vendor</th>
+                <th className={purchasesTh()}>Ship to</th>
                 <th className={purchasesTh()}>Expected Date</th>
                 <th className={purchasesTh(true)}>Amount</th>
+                <th className={purchasesTh()}>Approval</th>
                 <th className={purchasesTh()}>Status</th>
                 <th className={purchasesTh(true)}>Actions</th>
               </tr>
@@ -118,9 +123,15 @@ export default function PurchaseOrdersPage() {
                   </td>
                   <td className={purchasesTd()}>{fmtPurchasesDate(po.orderDate)}</td>
                   <td className={purchasesTd()}>{po.vendor?.name ?? "—"}</td>
+                  <td className={purchasesTd()}>{poFulfillmentLabel(po.fulfillment)}</td>
                   <td className={purchasesTd()}>{fmtPurchasesDate(po.expectedDeliveryDate)}</td>
                   <td className={`${purchasesTd(true)} ${moneyClass()}`}>
                     {formatInrPaise(po.totalInPaise)}
+                  </td>
+                  <td className={purchasesTd()}>
+                    <AccountingStatusBadge tone={poApprovalTone(po.approvalStatus)}>
+                      {poApprovalLabel(po.approvalStatus)}
+                    </AccountingStatusBadge>
                   </td>
                   <td className={purchasesTd()}>
                     <AccountingStatusBadge tone={poStatusTone(po.status)}>

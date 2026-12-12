@@ -820,6 +820,11 @@ export async function processExotelWhatsAppCallback(payload: unknown): Promise<v
       }
       if (parsed.kind === "message") {
         const stored = await upsertInboundMessage(parsed);
+        if (parsed.replyId?.startsWith("po:")) {
+          const { applyPurchaseOrderWhatsAppDecision } = await import("../purchases/purchase-order-approval.service");
+          await applyPurchaseOrderWhatsAppDecision(parsed.from, parsed.replyId);
+          continue;
+        }
         if (stored && isExotelConfigured() && !parsed.reaction) {
           await enqueueBotTurn({
             threadId: stored.threadId,

@@ -220,7 +220,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     accountingFlagOn && isAccountingEmailAllowed(adminUser?.email);
   const opsNav: NavItem[] = [
     ...(!accountingEnabled && purchasesEnabled
-      ? [{ href: "/admin/purchases", label: "Purchases", icon: icon.purchases }]
+      ? [{ href: "/admin/purchases/purchase-orders", label: "Purchase orders", icon: icon.purchases }]
       : []),
     ...opsNavBase
   ];

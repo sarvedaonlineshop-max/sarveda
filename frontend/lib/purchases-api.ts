@@ -61,11 +61,23 @@ export type PoLine = {
   sortOrder: number;
 };
 
+export type PurchaseApprovalStatus = "NOT_REQUESTED" | "PENDING" | "APPROVED" | "NEEDS_UPDATE" | "DENIED";
+export type PurchaseFulfillment = "DROPSHIP" | "WAREHOUSE";
+
+export function canRequestPurchaseApproval(email: string | null | undefined): boolean {
+  const value = (email ?? "").trim().toLowerCase();
+  return value === "shiva@sarveda.com" || value === "accounts@sarveda.com" || value === "sowmya@sarveda.com";
+}
+
 export type PurchaseOrderRow = {
   id: string;
   poNumber: string;
   vendorId: string;
   status: "DRAFT" | "SENT" | "PARTIALLY_RECEIVED" | "RECEIVED" | "CANCELLED";
+  fulfillment: PurchaseFulfillment;
+  approvalStatus: PurchaseApprovalStatus;
+  approvalRequestedAt: string | null;
+  approvalDecidedAt: string | null;
   referenceNumber: string | null;
   orderDate: string;
   expectedDeliveryDate: string | null;
@@ -183,6 +195,28 @@ export async function postPurchaseOrder(body: Record<string, unknown>) {
 
 export async function patchPurchaseOrder(id: string, body: Record<string, unknown>) {
   return purchasesFetch<{ item: PurchaseOrderRow }>(`/api/admin/purchases/purchase-orders/${id}`, { method: "PATCH", body: JSON.stringify(body) });
+}
+
+export async function requestPurchaseOrderApproval(id: string) {
+  return purchasesFetch<{ item: PurchaseOrderRow }>(`/api/admin/purchases/purchase-orders/${id}/request-approval`, {
+    method: "POST"
+  });
+}
+
+export async function downloadPurchaseOrderPdf(id: string, poNumber: string) {
+  const url = `${getApiBase()}/api/admin/purchases/purchase-orders/${encodeURIComponent(id)}/pdf`;
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) {
+    const json = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new AdminApiError(json?.error?.trim() || "Could not download the purchase order PDF");
+  }
+  const blob = await res.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = objectUrl;
+  link.download = `${poNumber}.pdf`;
+  link.click();
+  URL.revokeObjectURL(objectUrl);
 }
 
 export async function receivePurchaseOrder(id: string, body: { notes?: string; lines: Array<{ poLineId: string; quantityReceived: number }> }) {

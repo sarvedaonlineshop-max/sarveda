@@ -1,0 +1,199 @@
+import { prisma } from "../../config/db";
+import { logger } from "../../config/logger";
+import { presignGetObjectUrl, uploadPdf } from "../../config/s3";
+import { toWhatsAppE164 } from "../notifications/whatsapp";
+import { sendWhatsAppButtons, sendWhatsAppText } from "../whatsapp/whatsapp-interactive";
+import { buildPurchaseOrderPdf } from "./purchase-order-pdf";
+
+const ARJUN_EMAIL = "arjun@sarveda.com";
+const REQUESTER_EMAILS = new Set([
+  "shiva@sarveda.com",
+  "accounts@sarveda.com",
+  "sowmya@sarveda.com"
+]);
+
+export function canRequestPurchaseApproval(email: string | null | undefined): boolean {
+  return REQUESTER_EMAILS.has((email ?? "").trim().toLowerCase());
+}
+
+function last10(value: string | null | undefined): string {
+  const digits = (value ?? "").replace(/\D/g, "");
+  return digits.length >= 10 ? digits.slice(-10) : "";
+}
+
+function sellerWarehouseLines(): string[] {
+  const address =
+    process.env.SELLER_ADDRESS?.trim() ||
+    "Plot No. B, Part 2, RASUDHI WAREHOUSE\nKIADB Industrial Housing Layout, Hebbal 2nd stage\nMysore Karnataka 570016\nIndia";
+  const name = process.env.SELLER_LEGAL_NAME?.trim() || "Sarveda Life Private Limited";
+  return [name, ...address.split(/\n+/).map((line) => line.trim()).filter(Boolean)];
+}
+
+export async function renderPurchaseOrderPdf(id: string): Promise<{ poNumber: string; pdf: Buffer }> {
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: {
+      vendor: { select: { name: true, gstin: true } },
+      pickupLocation: {
+        select: {
+          label: true,
+          contactPerson: true,
+          phone: true,
+          line1: true,
+          line2: true,
+          city: true,
+          state: true,
+          postalCode: true,
+          country: true
+        }
+      },
+      lines: { orderBy: { sortOrder: "asc" } }
+    }
+  });
+  if (!po) throw new Error("Purchase order not found");
+
+  const pickupLines = po.pickupLocation
+    ? [
+        po.pickupLocation.label,
+        [po.pickupLocation.line1, po.pickupLocation.line2].filter(Boolean).join(", "),
+        [po.pickupLocation.city, po.pickupLocation.state, po.pickupLocation.postalCode].filter(Boolean).join(", "),
+        po.pickupLocation.country || "India",
+        po.pickupLocation.contactPerson ? `Contact: ${po.pickupLocation.contactPerson}` : "",
+        po.pickupLocation.phone ? `Phone: ${po.pickupLocation.phone}` : ""
+      ].filter(Boolean)
+    : [];
+  const warehouseLines =
+    po.fulfillment === "WAREHOUSE"
+      ? po.pickupLocation?.line1 || po.pickupLocation?.city
+        ? pickupLines
+        : sellerWarehouseLines()
+      : [];
+
+  const pdf = await buildPurchaseOrderPdf({
+    poNumber: po.poNumber,
+    orderDate: po.orderDate,
+    vendorName: po.vendor.name,
+    vendorGstin: po.vendor.gstin,
+    fulfillment: po.fulfillment,
+    warehouseLines,
+    paymentTerms: po.paymentTerms,
+    expectedDelivery: po.expectedDeliveryDate
+      ? po.expectedDeliveryDate.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Kolkata" })
+      : null,
+    notes: po.notes,
+    lines: po.lines.map((line) => ({
+      itemName: line.itemName,
+      sku: line.sku,
+      quantity: line.quantity,
+      rateInPaise: line.rateInPaise,
+      lineTotalInPaise: line.lineTotalInPaise
+    })),
+    totalInPaise: po.totalInPaise
+  });
+  return { poNumber: po.poNumber, pdf };
+}
+
+async function arjunPhone(): Promise<string> {
+  const user = await prisma.user.findFirst({
+    where: { email: ARJUN_EMAIL, deletedAt: null },
+    select: { phone: true }
+  });
+  const phone = toWhatsAppE164(user?.phone);
+  if (!phone) throw new Error("Arjun's admin profile has no mobile number, so the approval message cannot be sent.");
+  return phone;
+}
+
+export async function requestPurchaseOrderApproval(id: string, requesterEmail: string) {
+  if (!canRequestPurchaseApproval(requesterEmail)) {
+    throw new Error("Only Shiva or Accounts can request purchase order approval.");
+  }
+  const existing = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: { vendor: { select: { name: true } } }
+  });
+  if (!existing) throw new Error("Purchase order not found");
+  if (existing.status === "CANCELLED" || existing.status === "RECEIVED") {
+    throw new Error("This purchase order can no longer be sent for approval.");
+  }
+
+  const { poNumber, pdf } = await renderPurchaseOrderPdf(id);
+  const key = `purchase-orders/${poNumber}/${Date.now()}.pdf`;
+  const stored = await uploadPdf(key, pdf);
+  if (!stored) throw new Error("Could not store the purchase order PDF.");
+  const link = await presignGetObjectUrl(key);
+  const phone = await arjunPhone();
+  const mode = existing.fulfillment === "DROPSHIP" ? "Dropshipping" : "To Sarveda warehouse";
+  const total = `₹${(existing.totalInPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+  try {
+    await sendWhatsAppText(
+      phone,
+      `${poNumber} latest PDF:\n${link}\n\nVendor: ${existing.vendor.name}\nFulfilment: ${mode}\nTotal: ${total}`
+    );
+    await sendWhatsAppButtons(
+      phone,
+      {
+        header: poNumber,
+        body: `${poNumber} is waiting for your approval.\nVendor: ${existing.vendor.name}\nFulfilment: ${mode}\nTotal: ${total}\n\nOpen the PDF in the message above, then choose.`,
+        footer: "Latest file each time"
+      },
+      [
+        { id: `po:approve:${id}`, title: "Approve PO" },
+        { id: `po:update:${id}`, title: "Update PO" },
+        { id: `po:deny:${id}`, title: "Deny PO" }
+      ]
+    );
+  } catch (err) {
+    const detail = err instanceof Error ? err.message : String(err);
+    logger.warn("purchase_order_approval_whatsapp_failed", { poNumber, detail: detail.slice(0, 300) });
+    throw new Error(
+      "WhatsApp did not accept the approval message. Arjun must send any message to the Sarveda WhatsApp number, then press Request approval again within 24 hours."
+    );
+  }
+
+  await prisma.purchaseOrder.update({
+    where: { id },
+    data: {
+      pdfS3Key: key,
+      approvalStatus: "PENDING",
+      approvalRequestedAt: new Date()
+    }
+  });
+}
+
+export function isPurchaseOrderReply(replyId: string | null | undefined): boolean {
+  return (replyId ?? "").startsWith("po:");
+}
+
+export async function applyPurchaseOrderWhatsAppDecision(phone: string, replyId: string): Promise<void> {
+  const [, action, id] = replyId.split(":");
+  if (!id || (action !== "approve" && action !== "update" && action !== "deny")) return;
+  const approver = await arjunPhone();
+  if (!last10(phone) || last10(phone) !== last10(approver)) {
+    logger.warn("purchase_order_decision_rejected", { reason: "phone_mismatch" });
+    return;
+  }
+  const po = await prisma.purchaseOrder.findUnique({ where: { id }, select: { id: true, poNumber: true, approvalStatus: true } });
+  if (!po) {
+    await sendWhatsAppText(phone, "That purchase order was not found.");
+    return;
+  }
+  if (po.approvalStatus !== "PENDING") {
+    await sendWhatsAppText(phone, `${po.poNumber} is already ${po.approvalStatus.replace(/_/g, " ").toLowerCase()}.`);
+    return;
+  }
+  const next =
+    action === "approve" ? "APPROVED" : action === "update" ? "NEEDS_UPDATE" : "DENIED";
+  await prisma.purchaseOrder.update({
+    where: { id },
+    data: { approvalStatus: next, approvalDecidedAt: new Date() }
+  });
+  const text =
+    next === "APPROVED"
+      ? `${po.poNumber} is approved. Shiva or Accounts can now share it with the vendor.`
+      : next === "NEEDS_UPDATE"
+        ? `${po.poNumber} needs an update. Tell Shiva the changes on the phone. They will edit it and request approval again.`
+        : `${po.poNumber} is denied.`;
+  await sendWhatsAppText(phone, text);
+  logger.info("purchase_order_decision", { poNumber: po.poNumber, approvalStatus: next });
+}

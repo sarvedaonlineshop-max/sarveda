@@ -197,6 +197,17 @@ export async function uploadPdf(key: string, body: Buffer): Promise<string | nul
   return publicUrlForKey(key);
 }
 
+/** Presigned GET so a private PDF can be opened from WhatsApp. Max 7 days. */
+export async function presignGetObjectUrl(key: string, expiresInSeconds = 7 * 24 * 3600): Promise<string> {
+  const c = s3Client();
+  const bucket = bucketName();
+  if (!c || !bucket) {
+    throw new Error("S3 is not configured");
+  }
+  const { getSignedUrl } = await import("@aws-sdk/s3-request-presigner");
+  return getSignedUrl(c, new GetObjectCommand({ Bucket: bucket, Key: key }), { expiresIn: expiresInSeconds });
+}
+
 /** Presigned PUT for browser-direct uploads (e.g. contact form videos). */
 export async function presignPutUploadUrl(
   key: string,

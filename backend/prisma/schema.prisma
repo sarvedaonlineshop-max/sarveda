@@ -2879,11 +2879,29 @@ enum PurchaseOrderStatus {
   CANCELLED
 }
 
+enum PurchaseFulfillment {
+  DROPSHIP
+  WAREHOUSE
+}
+
+enum PurchaseApprovalStatus {
+  NOT_REQUESTED
+  PENDING
+  APPROVED
+  NEEDS_UPDATE
+  DENIED
+}
+
 model PurchaseOrder {
   id                   String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  poNumber             String              @unique
-  vendorId             String              @db.Uuid
-  status               PurchaseOrderStatus @default(DRAFT)
+  poNumber             String                 @unique
+  vendorId             String                 @db.Uuid
+  status               PurchaseOrderStatus    @default(DRAFT)
+  fulfillment          PurchaseFulfillment    @default(WAREHOUSE)
+  approvalStatus       PurchaseApprovalStatus @default(NOT_REQUESTED)
+  pdfS3Key             String?
+  approvalRequestedAt  DateTime?
+  approvalDecidedAt    DateTime?
   referenceNumber      String?
   orderDate            DateTime            @default(now())
   expectedDeliveryDate DateTime?
