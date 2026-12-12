@@ -1,9 +1,13 @@
 /**
- * Dashboard analytics sourced from Zoho Books historical invoices table.
- * Excludes test website orders (invoice / ecom ids starting with SRV-).
+ * Dashboard analytics from Zoho Books history plus live website orders.
+ * Zoho invoices run through 11 Aug 2026. Website orders start 15 Sep 2026
+ * and are read from the Order table on every request.
+ * A blank Zoho order-number field must stay included. SQL treats NULL as
+ * unknown, so "not an SRV number" has to allow NULL explicitly.
  */
-import { Prisma } from "@prisma/client";
+import { Prisma, type OrderStatus } from "@prisma/client";
 import { prisma } from "../../config/db";
+import { dateKeyKolkata } from "../../utils/reporting-time";
 import {
   type AnalyticsQuery,
   buildCustomersTips,
@@ -19,16 +23,38 @@ import { reportingInrPaiseFromMinor } from "./zoho-historical-invoices.service";
 
 const EXCLUDED_STATUSES = ["void", "draft"];
 
-/** Live Sarveda test orders synced to Zoho with SRV- prefix. */
-const TEST_ORDER_FILTER: Prisma.ZohoHistoricalInvoiceWhereInput = {
-  NOT: {
+/** First website sale day (Asia/Kolkata). Earlier shop orders do not exist. */
+const WEBSITE_ANALYTICS_FROM_KEY = "2026-09-15";
+const WEBSITE_ANALYTICS_FROM = new Date("2026-09-14T18:30:00.000Z");
+
+const WEBSITE_COUNTED_STATUSES: OrderStatus[] = [
+  "PAID",
+  "PROCESSING",
+  "PACKED",
+  "SHIPPED",
+  "DELIVERED",
+  "REFUNDED",
+];
+
+function nullableNotSrv(
+  field: "ecomOrderId" | "salesOrderNumber" | "ecomInvoiceNo"
+): Prisma.ZohoHistoricalInvoiceWhereInput {
+  return {
     OR: [
-      { invoiceNumber: { startsWith: "srv-", mode: "insensitive" } },
-      { ecomOrderId: { startsWith: "srv-", mode: "insensitive" } },
-      { salesOrderNumber: { startsWith: "srv-", mode: "insensitive" } },
-      { ecomInvoiceNo: { startsWith: "srv-", mode: "insensitive" } },
+      { [field]: null },
+      { NOT: { [field]: { startsWith: "srv-", mode: "insensitive" } } },
     ],
-  },
+  };
+}
+
+/** Drop only real SRV- copies. Null marketplace fields stay in the history. */
+const TEST_ORDER_FILTER: Prisma.ZohoHistoricalInvoiceWhereInput = {
+  AND: [
+    { NOT: { invoiceNumber: { startsWith: "srv-", mode: "insensitive" } } },
+    nullableNotSrv("ecomOrderId"),
+    nullableNotSrv("salesOrderNumber"),
+    nullableNotSrv("ecomInvoiceNo"),
+  ],
 };
 
 type LoadedInvoice = {
@@ -126,16 +152,35 @@ function aggregateProducts(
   }));
 }
 
+async function websiteDateBounds(): Promise<{ min: string; max: string }> {
+  const agg = await prisma.order.aggregate({
+    where: {
+      deletedAt: null,
+      placedAt: { gte: WEBSITE_ANALYTICS_FROM },
+      status: { in: WEBSITE_COUNTED_STATUSES },
+    },
+    _min: { placedAt: true },
+    _max: { placedAt: true },
+  });
+  const min = agg._min.placedAt ? dateKeyKolkata(agg._min.placedAt) : "";
+  const max = agg._max.placedAt ? dateKeyKolkata(agg._max.placedAt) : "";
+  return {
+    min: min && min < WEBSITE_ANALYTICS_FROM_KEY ? WEBSITE_ANALYTICS_FROM_KEY : min,
+    max,
+  };
+}
+
 async function resolveDateRange(from?: string, to?: string) {
   const bounds = await prisma.zohoHistoricalInvoice.aggregate({
     where: TEST_ORDER_FILTER,
     _min: { invoiceDate: true },
     _max: { invoiceDate: true },
   });
-  const allTimeFrom = bounds._min.invoiceDate
-    ? dayKey(bounds._min.invoiceDate)
-    : "";
-  const allTimeTo = bounds._max.invoiceDate ? dayKey(bounds._max.invoiceDate) : "";
+  const website = await websiteDateBounds();
+  const zohoFrom = bounds._min.invoiceDate ? dayKey(bounds._min.invoiceDate) : "";
+  const zohoTo = bounds._max.invoiceDate ? dayKey(bounds._max.invoiceDate) : "";
+  const allTimeFrom = [zohoFrom, website.min].filter(Boolean).sort()[0] ?? "";
+  const allTimeTo = [zohoTo, website.max].filter(Boolean).sort().at(-1) ?? "";
   const fromDate = parseDay(from) ?? (allTimeFrom ? parseDay(allTimeFrom)! : new Date("2024-01-01"));
   const toRaw = parseDay(to) ?? (allTimeTo ? parseDay(allTimeTo)! : new Date());
   const toDate = new Date(toRaw);
@@ -183,7 +228,82 @@ async function loadInvoices(fromDate: Date, toDate: Date): Promise<LoadedInvoice
   });
 }
 
+async function loadWebsiteOrders(fromKey: string, toKey: string): Promise<LoadedInvoice[]> {
+  if (toKey < WEBSITE_ANALYTICS_FROM_KEY) return [];
+  const rows = await prisma.order.findMany({
+    where: {
+      deletedAt: null,
+      placedAt: { gte: WEBSITE_ANALYTICS_FROM },
+      status: { in: WEBSITE_COUNTED_STATUSES },
+    },
+    select: {
+      id: true,
+      orderNumber: true,
+      placedAt: true,
+      status: true,
+      email: true,
+      currency: true,
+      grandTotalInPaise: true,
+      shippingInPaise: true,
+      taxInPaise: true,
+      reportingTotalInInrPaise: true,
+      notes: true,
+      items: {
+        select: {
+          nameSnapshot: true,
+          skuSnapshot: true,
+          qtyOrdered: true,
+          lineTotalInPaise: true,
+        },
+      },
+      addresses: {
+        select: { type: true, fullName: true, city: true, state: true, country: true },
+      },
+    },
+  });
+
+  const out: LoadedInvoice[] = [];
+  for (const order of rows) {
+    if (!order.placedAt) continue;
+    const key = dateKeyKolkata(order.placedAt);
+    if (key < WEBSITE_ANALYTICS_FROM_KEY || key < fromKey || key > toKey) continue;
+    const billing = order.addresses.find((row) => row.type === "BILLING");
+    const shipping = order.addresses.find((row) => row.type === "SHIPPING");
+    const place = billing ?? shipping;
+    const reporting =
+      order.reportingTotalInInrPaise ??
+      reportingInrPaiseFromMinor(
+        order.currency,
+        Math.max(0, order.grandTotalInPaise - order.shippingInPaise - order.taxInPaise)
+      );
+    out.push({
+      id: order.id,
+      invoiceNumber: order.orderNumber,
+      invoiceDate: new Date(`${key}T00:00:00.000Z`),
+      status: order.status === "REFUNDED" ? "refunded" : "paid",
+      email: order.email,
+      customerName: (shipping ?? billing)?.fullName?.trim() || null,
+      currency: "INR",
+      totalInMinor: reporting,
+      reportingTotalInInrPaise: reporting,
+      billingCity: place?.city ?? null,
+      billingState: place?.state ?? null,
+      billingCountry: place?.country ?? null,
+      notes: order.status === "REFUNDED" ? order.notes || "Refunded" : order.notes,
+      lines: order.items.map((item) => ({
+        itemName: item.nameSnapshot,
+        sku: item.skuSnapshot,
+        quantity: item.qtyOrdered,
+        lineTotalInMinor: reportingInrPaiseFromMinor(order.currency, item.lineTotalInPaise),
+      })),
+    });
+  }
+  return out;
+}
+
 async function countNewCustomers(fromDate: Date, toDate: Date): Promise<number> {
+  const fromKey = dayKey(fromDate);
+  const toKey = dayKey(toDate);
   const rows = await prisma.zohoHistoricalInvoice.groupBy({
     by: ["email"],
     where: {
@@ -193,10 +313,34 @@ async function countNewCustomers(fromDate: Date, toDate: Date): Promise<number> 
     },
     _min: { invoiceDate: true },
   });
-  return rows.filter((r) => {
-    const first = r._min.invoiceDate;
-    return first && first >= fromDate && first <= toDate;
-  }).length;
+  const first = new Map<string, string>();
+  for (const row of rows) {
+    const email = row.email?.trim().toLowerCase();
+    const date = row._min.invoiceDate;
+    if (!email || !date) continue;
+    first.set(email, dayKey(date));
+  }
+  const website = await prisma.order.findMany({
+    where: {
+      deletedAt: null,
+      placedAt: { gte: WEBSITE_ANALYTICS_FROM },
+      status: { in: WEBSITE_COUNTED_STATUSES },
+    },
+    select: { email: true, placedAt: true },
+  });
+  for (const order of website) {
+    if (!order.placedAt) continue;
+    const key = dateKeyKolkata(order.placedAt);
+    if (key < WEBSITE_ANALYTICS_FROM_KEY) continue;
+    const email = order.email.trim().toLowerCase();
+    const prev = first.get(email);
+    if (!prev || key < prev) first.set(email, key);
+  }
+  let count = 0;
+  for (const date of first.values()) {
+    if (date >= fromKey && date <= toKey) count += 1;
+  }
+  return count;
 }
 
 export async function buildZohoDashboardAnalytics(query: AnalyticsQuery) {
@@ -204,7 +348,10 @@ export async function buildZohoDashboardAnalytics(query: AnalyticsQuery) {
   const { from, to, fromDate, toDate, availableRange } = range;
   const tab = query.tab || "products";
 
-  const invoices = await loadInvoices(fromDate, toDate);
+  const invoices = [
+    ...(await loadInvoices(fromDate, toDate)),
+    ...(await loadWebsiteOrders(from, to)),
+  ];
   const paid = invoices.filter((i) => mapZohoStatus(i.status) === "PAID");
   const refunded = invoices.filter((i) => {
     const s = mapZohoStatus(i.status);
@@ -520,7 +667,7 @@ export async function buildZohoDashboardAnalytics(query: AnalyticsQuery) {
     generatedAt: new Date().toISOString(),
     availableRange,
     appliedRange: { from, to },
-    note: "Zoho Books historical invoices. Test SRV- website orders excluded.",
+    note: "Zoho Books invoices through 11 Aug 2026, plus website orders from 15 Sep 2026. Website orders are read live.",
   };
 
   const overview = {
@@ -548,7 +695,7 @@ export async function buildZohoDashboardAnalytics(query: AnalyticsQuery) {
         returnsByCustomer,
         returnTrend,
         returnItemTrend,
-        note: "Zoho Books refunded/void invoices used as returned-item proxy (no native returns module).",
+        note: "Refunded and void Zoho invoices, plus refunded website orders, stand in for returns.",
       },
     };
   }
@@ -617,23 +764,16 @@ export async function buildZohoDashboardAnalytics(query: AnalyticsQuery) {
   };
 }
 
-/** Dashboard hero insights from Zoho historical (last 30 days of available data). */
+/** Dashboard hero insights from the latest 30 days of Zoho history plus website orders. */
 export async function dashboardInsightsFromZoho() {
-  const bounds = await prisma.zohoHistoricalInvoice.aggregate({
-    where: TEST_ORDER_FILTER,
-    _max: { invoiceDate: true },
-  });
-  const to = bounds._max.invoiceDate ? dayKey(bounds._max.invoiceDate) : "";
+  const bounds = await resolveDateRange();
+  const to = bounds.availableRange.maxDate;
   let from = to;
   if (to) {
     const d = new Date(`${to}T00:00:00Z`);
     d.setUTCDate(d.getUTCDate() - 30);
     from = d.toISOString().slice(0, 10);
-    const minBounds = await prisma.zohoHistoricalInvoice.aggregate({
-      where: TEST_ORDER_FILTER,
-      _min: { invoiceDate: true },
-    });
-    const minDate = minBounds._min.invoiceDate ? dayKey(minBounds._min.invoiceDate) : "";
+    const minDate = bounds.availableRange.minDate;
     if (minDate && from < minDate) from = minDate;
   }
   const data = await buildZohoDashboardAnalytics({ from, to, tab: "products" });
