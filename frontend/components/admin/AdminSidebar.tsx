@@ -218,12 +218,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   const deskOnly = isDeskOnlyAdmin(adminUser?.email);
   const accountingEnabled =
     accountingFlagOn && isAccountingEmailAllowed(adminUser?.email);
-  const opsNav: NavItem[] = [
-    ...(!accountingEnabled && purchasesEnabled
-      ? [{ href: "/admin/purchases/purchase-orders", label: "Purchase orders", icon: icon.purchases }]
-      : []),
-    ...opsNavBase
-  ];
+  const opsNav: NavItem[] = [...opsNavBase];
   const nav = useAdminNavOptional();
   const activePath = nav?.activePath ?? pathname;
   const pendingHref = nav?.pendingHref ?? null;
@@ -331,6 +326,19 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           />
         ) : null}
         <AdminOrdersSidebarLink onNavigate={onNavigate} />
+        {purchasesEnabled ? (
+          <NavLink
+            item={{
+              href: "/admin/purchases/purchase-orders",
+              label: "Purchase orders",
+              icon: <ClipboardList {...iconProps} />
+            }}
+            activePath={activePath}
+            pendingHref={pendingHref}
+            onNavigate={onNavigate}
+            beginNavigation={beginNavigation}
+          />
+        ) : null}
         <AdminShipmentsSidebarLink onNavigate={onNavigate} />
         <AdminReturnsSidebarLink onNavigate={onNavigate} />
         <AdminQuotationsSidebarLink onNavigate={onNavigate} />
