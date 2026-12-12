@@ -5,11 +5,13 @@ import { toWhatsAppE164 } from "../notifications/whatsapp";
 import { sendWhatsAppButtons, sendWhatsAppText } from "../whatsapp/whatsapp-interactive";
 import { buildPurchaseOrderPdf } from "./purchase-order-pdf";
 
-const ARJUN_EMAIL = "arjun@sarveda.com";
+/** Temporary testing approver. Switch back to arjun@sarveda.com when testing is finished. */
+const APPROVER_EMAIL = "partha@sarveda.com";
 const REQUESTER_EMAILS = new Set([
   "shiva@sarveda.com",
   "accounts@sarveda.com",
-  "sowmya@sarveda.com"
+  "sowmya@sarveda.com",
+  "partha@sarveda.com"
 ]);
 
 export function canRequestPurchaseApproval(email: string | null | undefined): boolean {
@@ -93,19 +95,19 @@ export async function renderPurchaseOrderPdf(id: string): Promise<{ poNumber: st
   return { poNumber: po.poNumber, pdf };
 }
 
-async function arjunPhone(): Promise<string> {
+async function approverPhone(): Promise<string> {
   const user = await prisma.user.findFirst({
-    where: { email: ARJUN_EMAIL, deletedAt: null },
+    where: { email: APPROVER_EMAIL, deletedAt: null },
     select: { phone: true }
   });
   const phone = toWhatsAppE164(user?.phone);
-  if (!phone) throw new Error("Arjun's admin profile has no mobile number, so the approval message cannot be sent.");
+  if (!phone) throw new Error("The approver's admin profile has no mobile number, so the approval message cannot be sent.");
   return phone;
 }
 
 export async function requestPurchaseOrderApproval(id: string, requesterEmail: string) {
   if (!canRequestPurchaseApproval(requesterEmail)) {
-    throw new Error("Only Shiva or Accounts can request purchase order approval.");
+    throw new Error("Only Shiva, Accounts, or Partha can request purchase order approval.");
   }
   const existing = await prisma.purchaseOrder.findUnique({
     where: { id },
@@ -121,7 +123,7 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
   const stored = await uploadPdf(key, pdf);
   if (!stored) throw new Error("Could not store the purchase order PDF.");
   const link = await presignGetObjectUrl(key);
-  const phone = await arjunPhone();
+  const phone = await approverPhone();
   const mode = existing.fulfillment === "DROPSHIP" ? "Dropshipping" : "To Sarveda warehouse";
   const total = `₹${(existing.totalInPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
@@ -147,7 +149,7 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
     const detail = err instanceof Error ? err.message : String(err);
     logger.warn("purchase_order_approval_whatsapp_failed", { poNumber, detail: detail.slice(0, 300) });
     throw new Error(
-      "WhatsApp did not accept the approval message. Arjun must send any message to the Sarveda WhatsApp number, then press Request approval again within 24 hours."
+      "WhatsApp did not accept the approval message. Send any message from your phone to the Sarveda WhatsApp number, then press Request approval again within 24 hours."
     );
   }
 
@@ -168,7 +170,7 @@ export function isPurchaseOrderReply(replyId: string | null | undefined): boolea
 export async function applyPurchaseOrderWhatsAppDecision(phone: string, replyId: string): Promise<void> {
   const [, action, id] = replyId.split(":");
   if (!id || (action !== "approve" && action !== "update" && action !== "deny")) return;
-  const approver = await arjunPhone();
+  const approver = await approverPhone();
   if (!last10(phone) || last10(phone) !== last10(approver)) {
     logger.warn("purchase_order_decision_rejected", { reason: "phone_mismatch" });
     return;
@@ -190,9 +192,9 @@ export async function applyPurchaseOrderWhatsAppDecision(phone: string, replyId:
   });
   const text =
     next === "APPROVED"
-      ? `${po.poNumber} is approved. Shiva or Accounts can now share it with the vendor.`
+      ? `${po.poNumber} is approved. It can now be shared with the vendor.`
       : next === "NEEDS_UPDATE"
-        ? `${po.poNumber} needs an update. Tell Shiva the changes on the phone. They will edit it and request approval again.`
+        ? `${po.poNumber} needs an update. Say the changes on the phone. The purchase order can be edited and sent for approval again.`
         : `${po.poNumber} is denied.`;
   await sendWhatsAppText(phone, text);
   logger.info("purchase_order_decision", { poNumber: po.poNumber, approvalStatus: next });

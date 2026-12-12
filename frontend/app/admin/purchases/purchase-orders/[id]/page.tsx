@@ -216,7 +216,7 @@ export default function PurchaseOrderDetailPage() {
         {po.notes ? <p className="mt-3 text-sm text-[#4a3f38]">{po.notes}</p> : null}
         {canAct && !locked ? (
           <p className="mt-3 text-sm text-[#5c534c]">
-            Request approval sends Arjun the latest PDF on WhatsApp with Approve PO, Update PO, and Deny PO. After he approves, Share with vendor downloads that PDF so you can forward it. If he asks for an update on the phone, edit the order and request approval again.
+            Request approval sends Partha the latest PDF on WhatsApp with Approve PO, Update PO, and Deny PO. After approval, Share with vendor downloads that PDF so it can be forwarded. If an update is needed, edit the order and request approval again.
           </p>
         ) : null}
       </AccountingSectionCard>

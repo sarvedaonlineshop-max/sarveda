@@ -175,7 +175,7 @@ export default function EditPurchaseOrderPage() {
 
   if (loading) return <p className="text-sm text-[#8a7060]">Loading purchase order…</p>;
   if (!canAct) {
-    return <AccountingAlert tone="error">Only Shiva or Accounts can edit a purchase order.</AccountingAlert>;
+    return <AccountingAlert tone="error">Only Shiva, Accounts, or Partha can edit a purchase order.</AccountingAlert>;
   }
   if (locked) {
     return (
@@ -191,7 +191,7 @@ export default function EditPurchaseOrderPage() {
   return (
     <PurchasesPageShell
       title="Edit purchase order"
-      subtitle="Saving changes after an approval request requires a new request so Arjun receives the latest PDF."
+      subtitle="Saving changes after an approval request requires a new request so the latest PDF is sent."
       compact
       actions={
         <Link href={`/admin/purchases/purchase-orders/${id}`} className={accountingButtonClass("secondary")}>

@@ -130,7 +130,7 @@ export function poStatusLabel(status: string): string {
 export function poApprovalLabel(status: string | null | undefined): string {
   const map: Record<string, string> = {
     NOT_REQUESTED: "Not requested",
-    PENDING: "Waiting for Arjun",
+    PENDING: "Waiting for Partha",
     APPROVED: "Approved",
     NEEDS_UPDATE: "Requires update",
     DENIED: "Denied"

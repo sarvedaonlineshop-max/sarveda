@@ -66,7 +66,12 @@ export type PurchaseFulfillment = "DROPSHIP" | "WAREHOUSE";
 
 export function canRequestPurchaseApproval(email: string | null | undefined): boolean {
   const value = (email ?? "").trim().toLowerCase();
-  return value === "shiva@sarveda.com" || value === "accounts@sarveda.com" || value === "sowmya@sarveda.com";
+  return (
+    value === "shiva@sarveda.com" ||
+    value === "accounts@sarveda.com" ||
+    value === "sowmya@sarveda.com" ||
+    value === "partha@sarveda.com"
+  );
 }
 
 export type PurchaseOrderRow = {
