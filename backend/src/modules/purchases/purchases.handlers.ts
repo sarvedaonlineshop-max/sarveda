@@ -394,7 +394,7 @@ export async function updatePurchaseOrder(req: Request, res: Response, next: Nex
     if ((contentTouched || body.status === "SENT") && !canRequestPurchaseApproval(actorEmail)) {
       res.status(403).json({
         success: false,
-        error: "Only Shiva, Accounts, or Partha can edit or share a purchase order.",
+        error: "Only Shiva, Accounts, Partha, or Arjun can edit or share a purchase order.",
         code: "FORBIDDEN"
       });
       return;

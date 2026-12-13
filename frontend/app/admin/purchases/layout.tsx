@@ -61,7 +61,7 @@ export default function AdminPurchasesLayout({ children }: { children: React.Rea
       <div className="mx-auto max-w-3xl space-y-4 p-6">
         <AdminPurchasesHeader
           title="Purchase orders"
-          subtitle="Purchase orders are on the main admin menu for Shiva, Accounts, and Partha."
+          subtitle="Purchase orders are on the main admin menu for Shiva, Accounts, Partha, and Arjun."
         />
       </div>
     );

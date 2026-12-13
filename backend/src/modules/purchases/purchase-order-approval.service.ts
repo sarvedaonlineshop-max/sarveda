@@ -11,7 +11,8 @@ const REQUESTER_EMAILS = new Set([
   "shiva@sarveda.com",
   "accounts@sarveda.com",
   "sowmya@sarveda.com",
-  "partha@sarveda.com"
+  "partha@sarveda.com",
+  "arjun@sarveda.com"
 ]);
 
 export function canRequestPurchaseApproval(email: string | null | undefined): boolean {
@@ -107,7 +108,7 @@ async function approverPhone(): Promise<string> {
 
 export async function requestPurchaseOrderApproval(id: string, requesterEmail: string) {
   if (!canRequestPurchaseApproval(requesterEmail)) {
-    throw new Error("Only Shiva, Accounts, or Partha can request purchase order approval.");
+    throw new Error("Only Shiva, Accounts, Partha, or Arjun can request purchase order approval.");
   }
   const existing = await prisma.purchaseOrder.findUnique({
     where: { id },

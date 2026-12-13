@@ -175,7 +175,7 @@ export default function EditPurchaseOrderPage() {
 
   if (loading) return <p className="text-sm text-[#8a7060]">Loading purchase order…</p>;
   if (!canAct) {
-    return <AccountingAlert tone="error">Only Shiva, Accounts, or Partha can edit a purchase order.</AccountingAlert>;
+    return <AccountingAlert tone="error">Only Shiva, Accounts, Partha, or Arjun can edit a purchase order.</AccountingAlert>;
   }
   if (locked) {
     return (

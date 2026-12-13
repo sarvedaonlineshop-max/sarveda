@@ -70,7 +70,8 @@ export function canRequestPurchaseApproval(email: string | null | undefined): bo
     value === "shiva@sarveda.com" ||
     value === "accounts@sarveda.com" ||
     value === "sowmya@sarveda.com" ||
-    value === "partha@sarveda.com"
+    value === "partha@sarveda.com" ||
+    value === "arjun@sarveda.com"
   );
 }
 
@@ -78,7 +79,8 @@ export function canRequestPurchaseApproval(email: string | null | undefined): bo
 const GENERAL_PURCHASE_ORDER_EMAILS = new Set([
   "shiva@sarveda.com",
   "accounts@sarveda.com",
-  "partha@sarveda.com"
+  "partha@sarveda.com",
+  "arjun@sarveda.com"
 ]);
 
 export function canSeeGeneralPurchaseOrders(email: string | null | undefined): boolean {

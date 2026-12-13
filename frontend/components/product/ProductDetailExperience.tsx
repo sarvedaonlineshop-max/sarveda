@@ -9,6 +9,7 @@ import { ProductAudio } from "@/components/product/ProductAudio";
 import { ProductBuyBox } from "@/components/product/ProductBuyBox";
 import { ProductGallery } from "@/components/product/ProductGallery";
 import { ProductOffersBanner } from "@/components/product/ProductOffersBanner";
+import { ProductPaymentMethods } from "@/components/product/ProductPaymentMethods";
 import { ProductReviewsSection } from "@/components/product/ProductReviewsSection";
 import { ProductRichText } from "@/components/product/ProductRichText";
 import { PriceDisplay } from "@/components/product/PriceDisplay";
@@ -305,6 +306,11 @@ export function ProductDetailExperience({ product, pairWithItems }: Props) {
             >
               <PriceDisplay variant={variant} variants={product.variants} zone={zone} presentation="storefront" />
               <p className="mt-1 text-xs text-brand-muted">Taxes included. Shipping calculated at checkout.</p>
+              {zone === "IN" ? (
+                <div className="mt-3">
+                  <ProductPaymentMethods zone={zone} />
+                </div>
+              ) : null}
               <div className="mt-4">
                 <ProductOffersBanner codAvailable={codAvailable} />
               </div>
