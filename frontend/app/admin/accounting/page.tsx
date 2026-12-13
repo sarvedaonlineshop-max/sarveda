@@ -6,7 +6,6 @@ import {
   AlertTriangle,
   ArrowRight,
   CheckCircle2,
-  ClipboardList,
   FileText,
   Info,
   Landmark,
@@ -459,14 +458,6 @@ export default function AdminAccountingDashboardPage() {
         <AccountingSectionCard>
           <AccountingSectionHeader title="Quick Actions" description="Common finance workflows" />
           <div className="grid gap-2 sm:grid-cols-2">
-            {purchasesEnabled ? (
-              <AccountingQuickAction
-                href="/admin/purchases/purchase-orders/new"
-                label="New Purchase Order"
-                hint="Create a purchase order"
-                icon={<ClipboardList {...qaIcon} />}
-              />
-            ) : null}
             {purchasesEnabled ? (
               <AccountingQuickAction
                 href="/admin/purchases/expenses"

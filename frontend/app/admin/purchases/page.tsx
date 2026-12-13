@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ClipboardList,
-  FileText,
-  Receipt,
-  Wallet
-} from "lucide-react";
+import { FileText, Receipt, Wallet } from "lucide-react";
 import {
   fetchBills,
   fetchPurchaseOrders,
@@ -84,8 +79,7 @@ export default function PurchasesOverviewPage() {
         <AccountingMetricCard
           label="Open Purchase Orders"
           value={loading ? "…" : String(openPoCount)}
-          hint="Draft, issued or partially received"
-          href="/admin/purchases/purchase-orders"
+          hint="Open these from Purchase orders in the main admin menu"
         />
         <AccountingMetricCard
           label="Purchases this FY"
@@ -97,12 +91,6 @@ export default function PurchasesOverviewPage() {
       <AccountingSectionCard>
         <AccountingSectionHeader title="Quick Actions" description="Common purchasing workflows" />
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <AccountingQuickAction
-            href="/admin/purchases/purchase-orders/new"
-            label="New Purchase Order"
-            hint="Create a supplier commitment"
-            icon={<ClipboardList size={16} />}
-          />
           <AccountingQuickAction
             href="/admin/purchases/bills/new"
             label="New Bill"
@@ -131,10 +119,9 @@ export default function PurchasesOverviewPage() {
         <ol className="grid gap-2 text-sm text-[#4a3f38] sm:grid-cols-2 lg:grid-cols-4">
           {[
             ["1. Vendors", "/admin/purchases/vendors", "Set up suppliers"],
-            ["2. Purchase Orders", "/admin/purchases/purchase-orders", "Commit to buy"],
-            ["3. Vendor Bills", "/admin/purchases/bills", "Record invoices / AP"],
+            ["2. Vendor Bills", "/admin/purchases/bills", "Record invoices / AP"],
             [
-              "4. Vendor Payments",
+              "3. Vendor Payments",
               accountingOn ? "/admin/accounting/vendor-payments" : "/admin/purchases/bills",
               accountingOn ? "Record payment against bills" : "Update bill status; payments in Accounting"
             ]

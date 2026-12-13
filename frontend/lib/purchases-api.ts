@@ -74,6 +74,21 @@ export function canRequestPurchaseApproval(email: string | null | undefined): bo
   );
 }
 
+/** General admin menu only. Purchase orders stay on that menu and do not open Accounting. */
+const GENERAL_PURCHASE_ORDER_EMAILS = new Set([
+  "shiva@sarveda.com",
+  "accounts@sarveda.com",
+  "partha@sarveda.com"
+]);
+
+export function canSeeGeneralPurchaseOrders(email: string | null | undefined): boolean {
+  return GENERAL_PURCHASE_ORDER_EMAILS.has((email ?? "").trim().toLowerCase());
+}
+
+export function isGeneralPurchaseOrderPath(pathname: string): boolean {
+  return pathname === "/admin/purchases/purchase-orders" || pathname.startsWith("/admin/purchases/purchase-orders/");
+}
+
 export type PurchaseOrderRow = {
   id: string;
   poNumber: string;

@@ -40,6 +40,7 @@ import { useAdminNavOptional } from "@/components/admin/AdminNavContext";
 import { useAdminUser, useIsSuperAdmin } from "@/components/admin/AdminUserContext";
 import { deskOnlyAdminHome, isDeskOnlyAdmin } from "@/lib/desk-only-access";
 import { isReportsOnlyAdmin, reportsOnlyAdminHome } from "@/lib/reports-only-access";
+import { canSeeGeneralPurchaseOrders } from "@/lib/purchases-api";
 import { staffMenuHome, staffMenuKind, staffSeesDashboard } from "@/lib/staff-menu-access";
 import { adminTheme as t } from "@/lib/admin-theme";
 import {
@@ -326,7 +327,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
           />
         ) : null}
         <AdminOrdersSidebarLink onNavigate={onNavigate} />
-        {purchasesEnabled ? (
+        {purchasesEnabled && canSeeGeneralPurchaseOrders(adminUser?.email) ? (
           <NavLink
             item={{
               href: "/admin/purchases/purchase-orders",

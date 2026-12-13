@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 
 import { AccountingPageHeader } from "@/components/admin/accounting/accounting-ui";
-import { isPurchasesEnabled } from "@/lib/purchases-api";
+import { isGeneralPurchaseOrderPath, isPurchasesEnabled } from "@/lib/purchases-api";
 import {
   applySidebarHover,
   clearSidebarHover,
@@ -55,11 +55,6 @@ export function buildAccountingNavGroups(includePurchasesOps: boolean): NavGroup
   const purchasesOps: NavItem[] = includePurchasesOps
     ? [
         { href: "/admin/purchases/vendors", label: "Vendors", icon: <Building2 {...iconProps} /> },
-        {
-          href: "/admin/purchases/purchase-orders",
-          label: "Purchase Orders",
-          icon: <ClipboardList {...iconProps} />
-        },
         { href: "/admin/purchases/bills", label: "Bills", icon: <FileText {...iconProps} /> },
         { href: "/admin/purchases/expenses", label: "Expenses", icon: <Receipt {...iconProps} /> }
       ]
@@ -246,6 +241,7 @@ function itemActive(pathname: string, item: NavItem): boolean {
 }
 
 export function isAccountingWorkspacePath(pathname: string): boolean {
+  if (isGeneralPurchaseOrderPath(pathname)) return false;
   return pathname.startsWith("/admin/accounting") || pathname.startsWith("/admin/purchases");
 }
 

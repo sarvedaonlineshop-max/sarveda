@@ -1,18 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { AdminPurchasesHeader, AdminPurchasesNav } from "@/components/admin/purchases/AdminPurchasesNav";
 import { useAdminUser } from "@/components/admin/AdminUserContext";
 import { isAccountingEnabled } from "@/lib/accounting-api";
 import { isAccountingEmailAllowed } from "@/lib/accounting-access";
-import { isPurchasesEnabled } from "@/lib/purchases-api";
+import { canSeeGeneralPurchaseOrders, isGeneralPurchaseOrderPath, isPurchasesEnabled } from "@/lib/purchases-api";
 
 export default function AdminPurchasesLayout({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   const user = useAdminUser();
   const purchasesOn = isPurchasesEnabled();
   const accountingOn = isAccountingEnabled() && isAccountingEmailAllowed(user?.email);
+  const onPurchaseOrders = isGeneralPurchaseOrderPath(pathname);
   const [checked, setChecked] = useState(false);
 
   useEffect(() => {
@@ -54,7 +56,26 @@ export default function AdminPurchasesLayout({ children }: { children: React.Rea
     );
   }
 
-  // Accounting users: Purchases links live in the main Accounting sidebar.
+  if (onPurchaseOrders && !canSeeGeneralPurchaseOrders(user?.email)) {
+    return (
+      <div className="mx-auto max-w-3xl space-y-4 p-6">
+        <AdminPurchasesHeader
+          title="Purchase orders"
+          subtitle="Purchase orders are on the main admin menu for Shiva, Accounts, and Partha."
+        />
+      </div>
+    );
+  }
+
+  if (onPurchaseOrders) {
+    return (
+      <div className="mx-auto max-w-[1600px] space-y-4 p-1 font-sans">
+        <div className="min-w-0 space-y-5">{children}</div>
+      </div>
+    );
+  }
+
+  // Accounting users: other purchase screens stay in the Accounting sidebar.
   if (accountingOn) {
     return (
       <div className="mx-auto max-w-[1600px] space-y-4 p-1 font-sans">

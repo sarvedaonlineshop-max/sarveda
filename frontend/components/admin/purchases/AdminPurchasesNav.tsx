@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { Building2, ClipboardList, FileText, Receipt, Wallet } from "lucide-react";
+import { Building2, FileText, Receipt, Wallet } from "lucide-react";
 
 import { AccountingPageHeader } from "@/components/admin/accounting/accounting-ui";
 import { isAccountingEnabled } from "@/lib/accounting-api";
@@ -12,11 +12,6 @@ const iconProps = { size: 16, strokeWidth: 2 } as const;
 
 const tabs = [
   { href: "/admin/purchases/vendors", label: "Vendors", icon: <Building2 {...iconProps} /> },
-  {
-    href: "/admin/purchases/purchase-orders",
-    label: "Purchase Orders",
-    icon: <ClipboardList {...iconProps} />
-  },
   { href: "/admin/purchases/bills", label: "Vendor Bills", icon: <FileText {...iconProps} /> },
   { href: "/admin/purchases/expenses", label: "Expenses", icon: <Receipt {...iconProps} /> },
   {
