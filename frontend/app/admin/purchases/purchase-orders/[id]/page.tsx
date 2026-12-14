@@ -23,6 +23,7 @@ import {
   PurchasesTableWrap,
   accountingButtonClass,
   accountingInputClass,
+  PoBackLink,
   fmtPurchasesDate,
   poApprovalLabel,
   poApprovalTone,
@@ -139,6 +140,7 @@ export default function PurchaseOrderDetailPage() {
     <PurchasesPageShell
       title={po.poNumber}
       subtitle={`${po.vendor?.name ?? "Vendor"} · ${fmtPurchasesDate(po.orderDate)}`}
+      leading={<PoBackLink href="/admin/purchases/purchase-orders" />}
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <AccountingStatusBadge tone={poApprovalTone(po.approvalStatus)}>
@@ -147,9 +149,6 @@ export default function PurchaseOrderDetailPage() {
           <AccountingStatusBadge tone={poStatusTone(po.status)}>
             {poStatusLabel(po.status)}
           </AccountingStatusBadge>
-          <Link href="/admin/purchases/purchase-orders" className={accountingButtonClass("secondary", true)}>
-            Back
-          </Link>
           {ready ? (
             <button type="button" disabled={busy} onClick={() => void downloadPdf()} className={accountingButtonClass("secondary", true)}>
               Download PDF
@@ -170,9 +169,6 @@ export default function PurchaseOrderDetailPage() {
               {busy ? "Opening…" : "Share on WhatsApp"}
             </button>
           ) : null}
-          <Link href="/admin/purchases/bills/new" className={accountingButtonClass("secondary", true)}>
-            New Bill
-          </Link>
         </div>
       }
     >
@@ -203,14 +199,6 @@ export default function PurchaseOrderDetailPage() {
           <p>
             <span className="text-[#8a7060]">Warehouse: </span>
             {po.fulfillment === "WAREHOUSE" ? po.pickupLocation?.label ?? "Rasudhi warehouse, Mysore" : "—"}
-          </p>
-          <p>
-            <span className="text-[#8a7060]">Reference: </span>
-            {po.referenceNumber ?? "—"}
-          </p>
-          <p>
-            <span className="text-[#8a7060]">Payment terms: </span>
-            {po.paymentTerms ?? "—"}
           </p>
         </div>
         {po.notes ? <p className="mt-3 text-sm text-[#4a3f38]">{po.notes}</p> : null}
@@ -275,13 +263,6 @@ export default function PurchaseOrderDetailPage() {
           </button>
         </AccountingSectionCard>
       ) : null}
-
-      <AccountingSectionCard>
-        <AccountingSectionHeader title="Related Bill" />
-        <Link href="/admin/purchases/bills/new" className="text-sm font-semibold text-[#1c352a] underline">
-          New Bill
-        </Link>
-      </AccountingSectionCard>
     </PurchasesPageShell>
   );
 }

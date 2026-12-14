@@ -1,7 +1,8 @@
 import { prisma } from "../../config/db";
 import { logger } from "../../config/logger";
 import { presignGetObjectUrl, uploadPdf } from "../../config/s3";
-import { toWhatsAppE164 } from "../notifications/whatsapp";
+import { outreachTextTemplateName } from "../enquiries/whatsapp-outreach";
+import { sendWhatsAppNamedTemplate, toWhatsAppE164 } from "../notifications/whatsapp";
 import { sendWhatsAppButtons, sendWhatsAppText } from "../whatsapp/whatsapp-interactive";
 import { buildPurchaseOrderPdf } from "./purchase-order-pdf";
 
@@ -96,14 +97,32 @@ export async function renderPurchaseOrderPdf(id: string): Promise<{ poNumber: st
   return { poNumber: po.poNumber, pdf };
 }
 
-async function approverPhone(): Promise<string> {
+async function approverProfile(): Promise<{ phone: string; name: string }> {
   const user = await prisma.user.findFirst({
     where: { email: APPROVER_EMAIL, deletedAt: null },
-    select: { phone: true }
+    select: { phone: true, name: true }
   });
   const phone = toWhatsAppE164(user?.phone);
   if (!phone) throw new Error("The approver's admin profile has no mobile number, so the approval message cannot be sent.");
-  return phone;
+  const name = user?.name?.trim().split(/\s+/)[0] || "there";
+  return { phone, name };
+}
+
+async function approverPhone(): Promise<string> {
+  return (await approverProfile()).phone;
+}
+
+/** Session messages only deliver if this phone wrote to Sarveda within 24 hours. */
+async function approverSessionOpen(phone: string): Promise<boolean> {
+  const tail = last10(phone);
+  if (!tail) return false;
+  const thread = await prisma.enquiryThread.findFirst({
+    where: { waPhone: { endsWith: tail }, lastCustomerMessageAt: { not: null } },
+    orderBy: { lastCustomerMessageAt: "desc" },
+    select: { lastCustomerMessageAt: true }
+  });
+  if (!thread?.lastCustomerMessageAt) return false;
+  return Date.now() - thread.lastCustomerMessageAt.getTime() <= 24 * 60 * 60 * 1000;
 }
 
 export async function requestPurchaseOrderApproval(id: string, requesterEmail: string) {
@@ -127,28 +146,34 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
   const stored = await uploadPdf(key, pdf);
   if (!stored) throw new Error("Could not store the purchase order PDF.");
   const link = await presignGetObjectUrl(key);
-  const phone = await approverPhone();
+  const approver = await approverProfile();
+  const phone = approver.phone;
   const mode = "Sarveda warehouse";
   const total = `₹${(existing.totalInPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const summary = `${poNumber} is waiting for approval.\nVendor: ${existing.vendor.name}\nShip to: ${mode}\nTotal: ${total}\nPDF: ${link}`;
 
   try {
-    await sendWhatsAppText(
-      phone,
-      `${poNumber} latest PDF:\n${link}\n\nVendor: ${existing.vendor.name}\nFulfilment: ${mode}\nTotal: ${total}`
-    );
-    await sendWhatsAppButtons(
-      phone,
-      {
-        header: poNumber,
-        body: `${poNumber} is waiting for your approval.\nVendor: ${existing.vendor.name}\nFulfilment: ${mode}\nTotal: ${total}\n\nOpen the PDF in the message above, then choose.`,
-        footer: "Latest file each time"
-      },
-      [
-        { id: `po:approve:${id}`, title: "Approve PO" },
-        { id: `po:update:${id}`, title: "Update PO" },
-        { id: `po:deny:${id}`, title: "Deny PO" }
-      ]
-    );
+    if (await approverSessionOpen(phone)) {
+      await sendWhatsAppText(phone, `${poNumber} latest PDF:\n${link}\n\nVendor: ${existing.vendor.name}\nShip to: ${mode}\nTotal: ${total}`);
+      await sendWhatsAppButtons(
+        phone,
+        {
+          header: poNumber,
+          body: `${poNumber} is waiting for approval.\nVendor: ${existing.vendor.name}\nOpen the PDF above, then choose.`,
+          footer: "Latest file each time"
+        },
+        [
+          { id: `po:approve:${id}`, title: "Approve PO" },
+          { id: `po:update:${id}`, title: "Update PO" },
+          { id: `po:deny:${id}`, title: "Deny PO" }
+        ]
+      );
+    } else {
+      await sendWhatsAppNamedTemplate(phone, outreachTextTemplateName(), [
+        approver.name,
+        `${summary}\n\nReply APPROVE, UPDATE, or DENY.`
+      ]);
+    }
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
     logger.warn("purchase_order_approval_whatsapp_failed", { poNumber, detail: detail.slice(0, 300) });
@@ -169,6 +194,30 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
 
 export function isPurchaseOrderReply(replyId: string | null | undefined): boolean {
   return (replyId ?? "").startsWith("po:");
+}
+
+/** Plain reply when the approval arrived as a template, outside the button window. */
+export async function applyPurchaseOrderTextDecision(phone: string, body: string): Promise<boolean> {
+  const word = body.trim().toLowerCase().replace(/[.!]+$/g, "");
+  const action =
+    word === "approve" || word === "approved"
+      ? "approve"
+      : word === "update"
+        ? "update"
+        : word === "deny" || word === "denied"
+          ? "deny"
+          : null;
+  if (!action) return false;
+  const approver = await approverPhone();
+  if (!last10(phone) || last10(phone) !== last10(approver)) return false;
+  const pending = await prisma.purchaseOrder.findFirst({
+    where: { approvalStatus: "PENDING" },
+    orderBy: { approvalRequestedAt: "desc" },
+    select: { id: true }
+  });
+  if (!pending) return false;
+  await applyPurchaseOrderWhatsAppDecision(phone, `po:${action}:${pending.id}`);
+  return true;
 }
 
 export async function applyPurchaseOrderWhatsAppDecision(phone: string, replyId: string): Promise<void> {

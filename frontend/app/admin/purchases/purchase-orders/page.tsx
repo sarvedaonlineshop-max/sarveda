@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { fetchPurchaseOrders, type PurchaseOrderRow } from "@/lib/purchases-api";
 import {
   AccountingAlert,
   AccountingEmptyState,
   AccountingStatusBadge,
-  PurchasesDocLink,
   PurchasesFilterBar,
   PurchasesPageShell,
   PurchasesTableWrap,
@@ -25,6 +25,7 @@ import {
 } from "@/components/admin/purchases/purchases-ui";
 
 export default function PurchaseOrdersPage() {
+  const router = useRouter();
   const [items, setItems] = useState<PurchaseOrderRow[]>([]);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState("");
@@ -108,17 +109,16 @@ export default function PurchaseOrdersPage() {
                 <th className={purchasesTh()}>Expected Date</th>
                 <th className={purchasesTh()}>Approval</th>
                 <th className={purchasesTh()}>Status</th>
-                <th className={purchasesTh(true)}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {items.map((po) => (
-                <tr key={po.id} className="h-11 border-b border-[#f0ece6] last:border-0 hover:bg-[#faf5ec]/70">
-                  <td className={purchasesTd()}>
-                    <PurchasesDocLink href={`/admin/purchases/purchase-orders/${po.id}`}>
-                      {po.poNumber}
-                    </PurchasesDocLink>
-                  </td>
+                <tr
+                  key={po.id}
+                  className="h-11 cursor-pointer border-b border-[#f0ece6] last:border-0 hover:bg-[#faf5ec]/70"
+                  onClick={() => router.push(`/admin/purchases/purchase-orders/${po.id}`)}
+                >
+                  <td className={`${purchasesTd()} font-semibold`}>{po.poNumber}</td>
                   <td className={purchasesTd()}>{fmtPurchasesDate(po.orderDate)}</td>
                   <td className={purchasesTd()}>{po.vendor?.name ?? "—"}</td>
                   <td className={purchasesTd()}>{poFulfillmentLabel(po.fulfillment)}</td>
@@ -132,11 +132,6 @@ export default function PurchaseOrdersPage() {
                     <AccountingStatusBadge tone={poStatusTone(po.status)}>
                       {poStatusLabel(po.status)}
                     </AccountingStatusBadge>
-                  </td>
-                  <td className={purchasesTd(true)}>
-                    <PurchasesDocLink href={`/admin/purchases/purchase-orders/${po.id}`}>
-                      View
-                    </PurchasesDocLink>
                   </td>
                 </tr>
               ))}

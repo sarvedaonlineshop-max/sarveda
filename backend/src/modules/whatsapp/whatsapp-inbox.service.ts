@@ -825,6 +825,10 @@ export async function processExotelWhatsAppCallback(payload: unknown): Promise<v
           await applyPurchaseOrderWhatsAppDecision(parsed.from, parsed.replyId);
           continue;
         }
+        if (!parsed.replyId && parsed.body?.trim()) {
+          const { applyPurchaseOrderTextDecision } = await import("../purchases/purchase-order-approval.service");
+          if (await applyPurchaseOrderTextDecision(parsed.from, parsed.body)) continue;
+        }
         if (stored && isExotelConfigured() && !parsed.reaction) {
           await enqueueBotTurn({
             threadId: stored.threadId,
