@@ -64,6 +64,12 @@ export default function PurchaseOrderDetailPage() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    if (po?.approvalStatus !== "PENDING") return;
+    const timer = window.setInterval(() => void load(), 4000);
+    return () => window.clearInterval(timer);
+  }, [po?.approvalStatus, load]);
+
   async function requestApproval() {
     setBusy(true);
     setErr(null);

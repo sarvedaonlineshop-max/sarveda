@@ -1,8 +1,7 @@
 import { prisma } from "../../config/db";
 import { logger } from "../../config/logger";
 import { presignGetObjectUrl, uploadPdf } from "../../config/s3";
-import { outreachTextTemplateName } from "../enquiries/whatsapp-outreach";
-import { sendWhatsAppNamedTemplate, toWhatsAppE164 } from "../notifications/whatsapp";
+import { toWhatsAppE164 } from "../notifications/whatsapp";
 import { sendWhatsAppButtons, sendWhatsAppText } from "../whatsapp/whatsapp-interactive";
 import { buildPurchaseOrderPdf } from "./purchase-order-pdf";
 
@@ -97,19 +96,14 @@ export async function renderPurchaseOrderPdf(id: string): Promise<{ poNumber: st
   return { poNumber: po.poNumber, pdf };
 }
 
-async function approverProfile(): Promise<{ phone: string; name: string }> {
+async function approverPhone(): Promise<string> {
   const user = await prisma.user.findFirst({
     where: { email: APPROVER_EMAIL, deletedAt: null },
-    select: { phone: true, name: true }
+    select: { phone: true }
   });
   const phone = toWhatsAppE164(user?.phone);
   if (!phone) throw new Error("The approver's admin profile has no mobile number, so the approval message cannot be sent.");
-  const name = user?.name?.trim().split(/\s+/)[0] || "there";
-  return { phone, name };
-}
-
-async function approverPhone(): Promise<string> {
-  return (await approverProfile()).phone;
+  return phone;
 }
 
 /** Session messages only deliver if this phone wrote to Sarveda within 24 hours. */
@@ -131,7 +125,10 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
   }
   const existing = await prisma.purchaseOrder.findUnique({
     where: { id },
-    include: { vendor: { select: { name: true } } }
+    include: {
+      vendor: { select: { name: true } },
+      lines: { orderBy: { sortOrder: "asc" }, select: { itemName: true, quantity: true } }
+    }
   });
   if (!existing) throw new Error("Purchase order not found");
   if (existing.fulfillment === "DROPSHIP") {
@@ -141,51 +138,36 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
     throw new Error("This purchase order can no longer be sent for approval.");
   }
 
-  const { poNumber, pdf } = await renderPurchaseOrderPdf(id);
-  const key = `purchase-orders/${poNumber}/${Date.now()}.pdf`;
-  const stored = await uploadPdf(key, pdf);
-  if (!stored) throw new Error("Could not store the purchase order PDF.");
-  const link = await presignGetObjectUrl(key);
-  const approver = await approverProfile();
-  const phone = approver.phone;
-  const mode = "Sarveda warehouse";
-  const total = `₹${(existing.totalInPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-  const summary = `${poNumber} is waiting for approval.\nVendor: ${existing.vendor.name}\nShip to: ${mode}\nTotal: ${total}\nPDF: ${link}`;
+  const phone = await approverPhone();
+  const items = existing.lines.map((line) => `${line.itemName}\nQty ${line.quantity}`).join("\n\n");
+  const body = [existing.poNumber, items, "Ship to: Sarveda warehouse"].filter(Boolean).join("\n\n");
 
   try {
-    if (await approverSessionOpen(phone)) {
-      await sendWhatsAppText(phone, `${poNumber} latest PDF:\n${link}\n\nVendor: ${existing.vendor.name}\nShip to: ${mode}\nTotal: ${total}`);
-      await sendWhatsAppButtons(
-        phone,
-        {
-          header: poNumber,
-          body: `${poNumber} is waiting for approval.\nVendor: ${existing.vendor.name}\nOpen the PDF above, then choose.`,
-          footer: "Latest file each time"
-        },
-        [
-          { id: `po:approve:${id}`, title: "Approve PO" },
-          { id: `po:update:${id}`, title: "Update PO" },
-          { id: `po:deny:${id}`, title: "Deny PO" }
-        ]
-      );
-    } else {
-      await sendWhatsAppNamedTemplate(phone, outreachTextTemplateName(), [
-        approver.name,
-        `${summary}\n\nReply APPROVE, UPDATE, or DENY.`
-      ]);
+    if (!(await approverSessionOpen(phone))) {
+      throw new Error("WHATSAPP_WINDOW");
     }
+    await sendWhatsAppButtons(
+      phone,
+      {
+        header: existing.vendor.name,
+        body
+      },
+      [
+        { id: `po:approve:${id}`, title: "Approve" },
+        { id: `po:deny:${id}`, title: "Deny" }
+      ]
+    );
   } catch (err) {
     const detail = err instanceof Error ? err.message : String(err);
-    logger.warn("purchase_order_approval_whatsapp_failed", { poNumber, detail: detail.slice(0, 300) });
+    logger.warn("purchase_order_approval_whatsapp_failed", { poNumber: existing.poNumber, detail: detail.slice(0, 300) });
     throw new Error(
-      "WhatsApp did not accept the approval message. Send any message from your phone to the Sarveda WhatsApp number, then press Request approval again within 24 hours."
+      "Approve and Deny buttons need a recent WhatsApp reply. Send any message to the Sarveda chat, then press Request approval again."
     );
   }
 
   await prisma.purchaseOrder.update({
     where: { id },
     data: {
-      pdfS3Key: key,
       approvalStatus: "PENDING",
       approvalRequestedAt: new Date()
     }
