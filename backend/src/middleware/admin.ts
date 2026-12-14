@@ -82,7 +82,7 @@ export async function requireAdmin(req: Request, res: Response, next: NextFuncti
     ) {
       return res.status(403).json({
         success: false,
-        error: "This account can only use chats, quotations, tasks, and profile",
+        error: "This account can only use tasks and profile",
         code: "FORBIDDEN"
       });
     }

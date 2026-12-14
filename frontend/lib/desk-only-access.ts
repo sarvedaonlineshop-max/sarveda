@@ -7,21 +7,14 @@ export function isDeskOnlyAdmin(email: string | null | undefined): boolean {
 }
 
 export function deskOnlyAdminHome(): string {
-  return "/admin/chats";
+  return "/admin/tasks";
 }
 
 export function isDeskOnlyAdminPath(pathname: string): boolean {
   return (
-    pathname === "/admin/chats" ||
-    pathname.startsWith("/admin/chats/") ||
-    pathname === "/admin/quotations" ||
-    pathname.startsWith("/admin/quotations/") ||
     pathname === "/admin/tasks" ||
     pathname.startsWith("/admin/tasks/") ||
     pathname === "/admin/profile" ||
-    pathname.startsWith("/admin/profile/") ||
-    pathname.startsWith("/admin/orders/") ||
-    pathname.startsWith("/admin/shipments/") ||
-    (pathname.startsWith("/admin/returns/") && pathname !== "/admin/returns/analytics")
+    pathname.startsWith("/admin/profile/")
   );
 }

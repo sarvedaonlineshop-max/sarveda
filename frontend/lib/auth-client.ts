@@ -72,8 +72,6 @@ export function resolvePostLoginPath(
   if (isAdminRole(user.role)) {
     if (isReportsOnlyAdmin(user.email)) return reportsOnlyAdminHome();
     if (isDeskOnlyAdmin(user.email)) {
-      if (target?.startsWith("/admin/chats")) return target;
-      if (target?.startsWith("/admin/quotations")) return target;
       if (target?.startsWith("/admin/tasks")) return target;
       if (target?.startsWith("/admin/profile")) return target;
       return deskOnlyAdminHome();

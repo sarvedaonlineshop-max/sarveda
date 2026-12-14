@@ -295,8 +295,6 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
   if (deskOnly) {
     return (
       <NavGroup label="Main Menu">
-        <AdminChatsSidebarLink onNavigate={onNavigate} placedNextToShipments />
-        <AdminQuotationsSidebarLink onNavigate={onNavigate} />
         <AdminTasksSidebarLink onNavigate={onNavigate} />
         <AdminProfileSidebarLink onNavigate={onNavigate} />
       </NavGroup>

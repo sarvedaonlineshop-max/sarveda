@@ -4,6 +4,7 @@ import { Bell } from "lucide-react";
 
 import { AdminNotificationPrefs } from "@/components/admin/AdminNotificationPrefs";
 import { useAdminPageHeader } from "@/components/admin/useAdminPageHeader";
+import { isDeskOnlyAdmin } from "@/lib/desk-only-access";
 
 // ── Types ──────────────────────────────────────────────
 type View = "login"|"home"|"assigned"|"alltasks"
@@ -1366,7 +1367,7 @@ export default function TasksApp({
         setPPhone(u.phone ?? "");
         void loadMeProfile(t);
       }
-      void loadAll(t);
+      void loadAll(t, u.email);
       if (pollRef.current) clearInterval(pollRef.current);
       pollRef.current = setInterval(() => void loadNotifications(t), 30_000);
     } catch (err) {
@@ -1668,18 +1669,20 @@ export default function TasksApp({
     });
   }
 
-  const loadAll = useCallback(async (t?:string) => {
-    await Promise.all([
-      loadDashboard(t),
+  const loadAll = useCallback(async (t?: string, email?: string) => {
+    const who = (email ?? myEmail).trim().toLowerCase();
+    const jobs = [
       loadMyTasks(t),
       loadMyAssignments(t),
       loadMembers(t),
       loadNotifications(t),
-      loadMeProfile(t),
-    ]);
+      loadMeProfile(t)
+    ];
+    if (!isDeskOnlyAdmin(who)) jobs.unshift(loadDashboard(t));
+    await Promise.all(jobs);
   },[loadDashboard,loadMyTasks,
      loadMyAssignments,loadMembers,loadNotifications,
-     loadMeProfile]);
+     loadMeProfile,myEmail]);
 
   const refreshCurrentView = useCallback(async () => {
     if (refreshing) return;
@@ -1732,7 +1735,7 @@ export default function TasksApp({
       setMyName(n??"");setMyPhone(p??"");
       setView("home");
       seedAppHistory(["home"]);
-      void loadAll(t);
+      void loadAll(t, e);
       // Poll notifications every 30 seconds
       pollRef.current = setInterval(
         () => void loadNotifications(t), 30000
@@ -1743,6 +1746,10 @@ export default function TasksApp({
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
   },[embedInAdmin]);
+
+  useEffect(() => {
+    if (isDeskOnlyAdmin(myEmail) && view === "alltasks") setView("home");
+  }, [myEmail, view]);
 
   useEffect(() => {
     if (!presetEmail) return;
@@ -2087,7 +2094,7 @@ export default function TasksApp({
       saveSession(t,u.email,u.name??"",u.phone??"",rememberMe);
       setView("home");
       seedAppHistory(["home"]);
-      void loadAll(t);
+      void loadAll(t, u.email);
       pollRef.current = setInterval(
         ()=>void loadNotifications(t),30000
       );
@@ -2137,7 +2144,7 @@ export default function TasksApp({
       saveSession(t,u.email,u.name??"",u.phone??"",rememberMe);
       setView("home");
       seedAppHistory(["home"]);
-      void loadAll(t);
+      void loadAll(t, u.email);
       pollRef.current = setInterval(
         ()=>void loadNotifications(t),30000
       );
@@ -3132,7 +3139,8 @@ export default function TasksApp({
 
   function BottomNav({embedded}:{embedded?:boolean}) {
     if (embedInAdmin && initialView === "profile") return null;
-    const tabs = embedInAdmin
+    const hideAllTasks = isDeskOnlyAdmin(myEmail);
+    const tabs = (embedInAdmin
       ? ([
           {id:"home",icon:"🏠",label:"Home"},
           {id:"assigned",icon:"📤",label:"Assigned"},
@@ -3143,7 +3151,8 @@ export default function TasksApp({
           {id:"assigned",icon:"📤",label:"Assigned"},
           {id:"alltasks",icon:"📋",label:"All Tasks"},
           {id:"profile",icon:"👤",label:"Profile"},
-        ] as const);
+        ] as const)
+    ).filter((tab) => !(hideAllTasks && tab.id === "alltasks"));
     return (
       <div style={{
         ...(embedded?{}:{
@@ -4092,6 +4101,7 @@ export default function TasksApp({
   );
 
   // ── ALL TASKS VIEW ────────────────────────────────────
+  if (view==="alltasks" && isDeskOnlyAdmin(myEmail)) return null;
   if (view==="alltasks") return (
     <>
       <style>{CSS}</style>

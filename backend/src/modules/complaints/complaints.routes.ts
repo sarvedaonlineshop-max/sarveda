@@ -7,6 +7,7 @@ import { prisma } from "../../config/db";
 import { logger } from "../../config/logger";
 import { uploadComplaintMedia, getSignedComplaintMediaUrl, deleteComplaintMedia } from "../../config/s3-complaints";
 import { requireAdmin } from "../../middleware/admin";
+import { isDeskOnlyAdminEmail } from "../auth/desk-only-access";
 import { sendPushToEmails } from "../../config/firebase";
 import {
   sendTaskEmails,
@@ -1099,6 +1100,14 @@ router.patch("/:id/read", verifyComplaintAuth, async (req, res, next) => {
 router.get("/all", verifyComplaintAuth, async (req, res, next) => {
   try {
     const email = req.complaintUser!.email;
+    if (isDeskOnlyAdminEmail(email)) {
+      res.status(403).json({
+        success: false,
+        error: "This account cannot open all tasks",
+        code: "FORBIDDEN"
+      });
+      return;
+    }
     const tab = typeof req.query.tab === "string" ? req.query.tab : undefined;
     const statuses = statusFilterFromTab(tab);
     const complaints = await prisma.complaint.findMany({
