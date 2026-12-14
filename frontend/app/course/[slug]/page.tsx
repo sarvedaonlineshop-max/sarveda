@@ -8,6 +8,7 @@ import { CourseCurriculumList } from "@/components/content/CourseCurriculumList"
 import { CourseFaqList } from "@/components/content/CourseFaqList";
 import { CourseSessionsList } from "@/components/content/CourseSessionsList";
 import { CourseEnrollActions } from "@/components/course/CourseEnrollActions";
+import { CourseOfferingPage } from "@/components/course/CourseOfferingPage";
 import { CourseZonePrice } from "@/components/course/CourseZonePrice";
 import { CourseFacilitatorNames } from "@/components/course/CourseFacilitatorNames";
 import { ProductRichText } from "@/components/product/ProductRichText";
@@ -40,7 +41,13 @@ export async function generateStaticParams() {
   return slugs.map((slug) => ({ slug }));
 }
 
-type Props = { params: { slug: string } };
+type Props = { params: { slug: string }; searchParams?: { city?: string | string[]; batch?: string | string[] } };
+
+function firstQuery(value: string | string[] | undefined): string | undefined {
+  const raw = Array.isArray(value) ? value[0] : value;
+  const trimmed = raw?.trim();
+  return trimmed || undefined;
+}
 
 function metaDescription(raw: string | null | undefined): string | undefined {
   if (!raw?.trim()) return undefined;
@@ -70,7 +77,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   };
 }
 
-export default async function CourseDetailPage({ params }: Props) {
+export default async function CourseDetailPage({ params, searchParams }: Props) {
   const course = await fetchCourseBySlug(params.slug, { cache: "no-store" });
   if (!course) notFound();
 
@@ -151,6 +158,22 @@ export default async function CourseDetailPage({ params }: Props) {
     .course-rich-text table { display: block; max-width: 100%; overflow-x: auto; }
     .course-rich-text pre { overflow-x: auto; max-width: 100%; white-space: pre-wrap; }
   `;
+
+  if (layout === "OFFERING") {
+    return (
+      <CourseOfferingPage
+        course={course}
+        extra={extra}
+        teachers={teacherProfiles}
+        teacherNames={teachers}
+        scheduleRows={scheduleRows}
+        curriculum={curriculumModules}
+        backgroundUrl={backgroundUrl}
+        city={firstQuery(searchParams?.city)}
+        batch={firstQuery(searchParams?.batch)}
+      />
+    );
+  }
 
   return (
     <div style={{ background: "var(--brand-cream)" }}>

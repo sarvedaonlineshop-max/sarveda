@@ -6,13 +6,15 @@ import { prisma } from "../../config/db";
 import {
   canRequestPurchaseApproval,
   renderPurchaseOrderPdf,
-  requestPurchaseOrderApproval
+  requestPurchaseOrderApproval,
+  sharePurchaseOrderWithVendor
 } from "./purchase-order-approval.service";
 import { generateBillNumber, generatePoNumber } from "./purchases-number";
 import {
   billInclude,
   enrichLines,
   markBillPaid,
+  ensureVendorFromPickupLocation,
   poInclude,
   receivePurchaseOrder,
   sumDocumentTotals,
@@ -63,8 +65,9 @@ export const updateVendorSchema = createVendorSchema.partial().extend({
   isActive: z.boolean().optional()
 }).refine((o) => Object.keys(o).length > 0, { message: "At least one field required" });
 
-export const createPoSchema = z.object({
-  vendorId: z.string().uuid(),
+const poBodySchema = z.object({
+  vendorId: z.string().uuid().optional(),
+  vendorPickupLocationId: z.string().uuid().optional(),
   referenceNumber: z.string().max(120).optional().nullable(),
   orderDate: dateStr,
   expectedDeliveryDate: dateStr,
@@ -83,7 +86,12 @@ export const createPoSchema = z.object({
   status: z.enum(["DRAFT", "SENT"]).optional()
 });
 
-export const updatePoSchema = createPoSchema
+export const createPoSchema = poBodySchema.refine((o) => Boolean(o.vendorId || o.vendorPickupLocationId), {
+  message: "Select a vendor",
+  path: ["vendorId"]
+});
+
+export const updatePoSchema = poBodySchema
   .partial()
   .extend({ status: z.nativeEnum(PurchaseOrderStatus).optional() })
   .refine((o) => Object.keys(o).length > 0, { message: "At least one field required" });
@@ -310,10 +318,18 @@ export async function getPurchaseOrder(req: Request, res: Response, next: NextFu
 
 export async function createPurchaseOrder(req: Request, res: Response, next: NextFunction) {
   try {
-    const body = req.body as z.infer<typeof createPoSchema>;
+    const body = req.body as z.infer<typeof poBodySchema>;
+    const vendorId = body.vendorPickupLocationId
+      ? (await ensureVendorFromPickupLocation(body.vendorPickupLocationId)).id
+      : body.vendorId;
+    if (!vendorId) {
+      res.status(400).json({ success: false, error: "Select a vendor", code: "VALIDATION" });
+      return;
+    }
     const { enriched, totals } = await buildPoLines(body.lines as LineInput[]);
     const poNumber = await generatePoNumber();
     const status = "DRAFT";
+    const dropship = body.fulfillment === "DROPSHIP";
     const finalTotal = sumDocumentTotals(enriched, {
       discountPercent: body.discountPercent ?? 0,
       adjustmentInPaise: body.adjustmentInPaise ?? 0
@@ -321,8 +337,10 @@ export async function createPurchaseOrder(req: Request, res: Response, next: Nex
     const item = await prisma.purchaseOrder.create({
       data: {
         poNumber,
-        vendorId: body.vendorId,
+        vendorId,
         status,
+        approvalStatus: dropship ? "APPROVED" : "NOT_REQUESTED",
+        approvalDecidedAt: dropship ? new Date() : null,
         fulfillment: body.fulfillment,
         pickupLocationId: body.fulfillment === "DROPSHIP" ? null : body.pickupLocationId || null,
         referenceNumber: body.referenceNumber?.trim() || null,
@@ -412,10 +430,11 @@ export async function updatePurchaseOrder(req: Request, res: Response, next: Nex
       return;
     }
     if (body.status === "SENT") {
-      if (existing.approvalStatus !== "APPROVED") {
+      const shareable = existing.fulfillment === "DROPSHIP" || existing.approvalStatus === "APPROVED";
+      if (!shareable) {
         res.status(400).json({
           success: false,
-          error: "This purchase order is not approved yet.",
+          error: "Share after approval.",
           code: "NOT_APPROVED"
         });
         return;
@@ -427,7 +446,7 @@ export async function updatePurchaseOrder(req: Request, res: Response, next: Nex
     } else if (body.status && body.status !== existing.status) {
       res.status(400).json({
         success: false,
-        error: "Share with vendor is available after approval.",
+        error: "Share after approval.",
         code: "INVALID_STATE"
       });
       return;
@@ -450,8 +469,16 @@ export async function updatePurchaseOrder(req: Request, res: Response, next: Nex
     if (body.notes !== undefined) data.notes = body.notes?.trim() || null;
     if (body.termsAndConditions !== undefined) data.termsAndConditions = body.termsAndConditions?.trim() || null;
     if (body.status === "SENT") data.status = "SENT";
-    if (body.vendorId) data.vendorId = body.vendorId;
-    if (contentTouched && (existing.approvalStatus === "PENDING" || existing.approvalStatus === "APPROVED")) {
+    if (body.vendorPickupLocationId) {
+      data.vendorId = (await ensureVendorFromPickupLocation(body.vendorPickupLocationId)).id;
+    } else if (body.vendorId) {
+      data.vendorId = body.vendorId;
+    }
+    const nextFulfillment = body.fulfillment ?? existing.fulfillment;
+    if (nextFulfillment === "DROPSHIP") {
+      data.approvalStatus = "APPROVED";
+      data.approvalDecidedAt = new Date();
+    } else if (contentTouched && (existing.approvalStatus === "PENDING" || existing.approvalStatus === "APPROVED")) {
       data.approvalStatus = "NOT_REQUESTED";
       data.approvalDecidedAt = null;
     }
@@ -508,8 +535,31 @@ export async function requestPurchaseOrderApprovalHandler(req: Request, res: Res
   }
 }
 
+export async function sharePurchaseOrderHandler(req: Request, res: Response) {
+  try {
+    const result = await sharePurchaseOrderWithVendor(req.params.id, req.authUser?.email ?? "");
+    res.json({ success: true, data: result });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : "Could not share this purchase order";
+    const status = msg.includes("Only Shiva") || msg.includes("Share after") ? 403 : 400;
+    res.status(status).json({ success: false, error: msg, code: "SHARE_FAILED" });
+  }
+}
+
 export async function downloadPurchaseOrderPdf(req: Request, res: Response, next: NextFunction) {
   try {
+    const existing = await prisma.purchaseOrder.findUnique({
+      where: { id: req.params.id },
+      select: { fulfillment: true, approvalStatus: true }
+    });
+    if (!existing) {
+      res.status(404).json({ success: false, error: "Purchase order not found", code: "NOT_FOUND" });
+      return;
+    }
+    if (existing.fulfillment !== "DROPSHIP" && existing.approvalStatus !== "APPROVED") {
+      res.status(403).json({ success: false, error: "Download after approval.", code: "NOT_APPROVED" });
+      return;
+    }
     const { poNumber, pdf } = await renderPurchaseOrderPdf(req.params.id);
     res.setHeader("Content-Type", "application/pdf");
     res.setHeader("Content-Disposition", `attachment; filename="${poNumber}.pdf"`);

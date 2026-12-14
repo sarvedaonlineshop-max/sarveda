@@ -2,20 +2,17 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchAdminPickupLocations, type AdminPickupLocationRow } from "@/lib/admin-api";
 import { useAdminUser } from "@/components/admin/AdminUserContext";
 import {
   canRequestPurchaseApproval,
   fetchPurchaseOrder,
-  fetchPurchasesVendors,
-  formatInrPaise,
   patchPurchaseOrder,
   searchPurchasesCatalog,
   type CatalogSearchItem,
   type LineDraft,
-  type PurchaseFulfillment,
-  type VendorRow
+  type PurchaseFulfillment
 } from "@/lib/purchases-api";
 import {
   AccountingAlert,
@@ -27,7 +24,6 @@ import {
   accountingButtonClass,
   accountingInputClass,
   fieldLabelClass,
-  moneyClass,
   purchasesTd,
   purchasesTh
 } from "@/components/admin/purchases/purchases-ui";
@@ -49,9 +45,8 @@ export default function EditPurchaseOrderPage() {
   const router = useRouter();
   const me = useAdminUser();
   const canAct = canRequestPurchaseApproval(me?.email);
-  const [vendors, setVendors] = useState<VendorRow[]>([]);
   const [locations, setLocations] = useState<AdminPickupLocationRow[]>([]);
-  const [vendorId, setVendorId] = useState("");
+  const [vendorPickupLocationId, setVendorPickupLocationId] = useState("");
   const [fulfillment, setFulfillment] = useState<PurchaseFulfillment>("WAREHOUSE");
   const [pickupLocationId, setPickupLocationId] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -68,15 +63,15 @@ export default function EditPurchaseOrderPage() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetchPurchasesVendors({ activeOnly: true }).then((d) => setVendors(d.items));
-    void fetchAdminPickupLocations({ status: "active" }).then(setLocations);
-  }, []);
-
-  useEffect(() => {
     void (async () => {
       try {
+        const locs = await fetchAdminPickupLocations({ status: "active" });
+        setLocations(locs);
         const { item } = await fetchPurchaseOrder(id);
-        setVendorId(item.vendorId);
+        const match = locs.find(
+          (l) => l.label.trim().toLowerCase() === (item.vendor?.name ?? "").trim().toLowerCase()
+        );
+        setVendorPickupLocationId(match?.id ?? "");
         setFulfillment(item.fulfillment === "DROPSHIP" ? "DROPSHIP" : "WAREHOUSE");
         setPickupLocationId(item.pickupLocationId ?? "");
         setReferenceNumber(item.referenceNumber ?? "");
@@ -103,11 +98,6 @@ export default function EditPurchaseOrderPage() {
       }
     })();
   }, [id]);
-
-  const subtotalPaise = useMemo(
-    () => lines.reduce((s, l) => s + Math.max(0, l.quantity) * Math.max(0, l.rateInPaise), 0),
-    [lines]
-  );
 
   async function searchRow(idx: number, q: string) {
     setSearchQ((s) => ({ ...s, [idx]: q }));
@@ -139,7 +129,7 @@ export default function EditPurchaseOrderPage() {
 
   async function save() {
     const validLines = lines.filter((l) => l.itemName.trim() && l.quantity > 0);
-    if (!vendorId || validLines.length === 0) {
+    if (!vendorPickupLocationId || validLines.length === 0) {
       setErr("Choose a vendor and at least one item");
       return;
     }
@@ -147,7 +137,7 @@ export default function EditPurchaseOrderPage() {
     setErr(null);
     try {
       await patchPurchaseOrder(id, {
-        vendorId,
+        vendorPickupLocationId,
         fulfillment,
         pickupLocationId: fulfillment === "WAREHOUSE" ? pickupLocationId || null : null,
         referenceNumber: referenceNumber || null,
@@ -191,24 +181,27 @@ export default function EditPurchaseOrderPage() {
   return (
     <PurchasesPageShell
       title="Edit purchase order"
-      subtitle="Saving changes after an approval request requires a new request so the latest PDF is sent."
       compact
       actions={
         <Link href={`/admin/purchases/purchase-orders/${id}`} className={accountingButtonClass("secondary")}>
-          Cancel
+          Back
         </Link>
       }
     >
       {err ? <AccountingAlert tone="error">{err}</AccountingAlert> : null}
 
-      <FormSection compact title="Vendor & PO Details">
+      <FormSection compact title="Vendor">
         <label className={fieldLabelClass()}>
           Vendor *
-          <select className={accountingInputClass()} value={vendorId} onChange={(e) => setVendorId(e.target.value)}>
+          <select
+            className={accountingInputClass()}
+            value={vendorPickupLocationId}
+            onChange={(e) => setVendorPickupLocationId(e.target.value)}
+          >
             <option value="">Select vendor</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
               </option>
             ))}
           </select>
@@ -232,20 +225,20 @@ export default function EditPurchaseOrderPage() {
         </label>
       </FormSection>
 
-      <FormSection compact title="Ship to" description="Dropshipping does not print a customer address.">
+      <FormSection compact title="Ship to">
         <fieldset className={`${fieldLabelClass()} sm:col-span-2`}>
-          <label className="mb-2 flex items-start gap-2 text-sm text-[#2c2420]">
-            <input type="radio" name="fulfillment" className="mt-1" checked={fulfillment === "DROPSHIP"} onChange={() => setFulfillment("DROPSHIP")} />
-            <span>Dropshipping. Customer address stays off the PDF. Share the shipping label separately.</span>
+          <label className="mb-2 flex items-center gap-2 text-sm text-[#2c2420]">
+            <input type="radio" name="fulfillment" checked={fulfillment === "DROPSHIP"} onChange={() => setFulfillment("DROPSHIP")} />
+            <span>Dropshipping</span>
           </label>
-          <label className="flex items-start gap-2 text-sm text-[#2c2420]">
-            <input type="radio" name="fulfillment" className="mt-1" checked={fulfillment === "WAREHOUSE"} onChange={() => setFulfillment("WAREHOUSE")} />
-            <span>To Sarveda warehouse.</span>
+          <label className="flex items-center gap-2 text-sm text-[#2c2420]">
+            <input type="radio" name="fulfillment" checked={fulfillment === "WAREHOUSE"} onChange={() => setFulfillment("WAREHOUSE")} />
+            <span>Sarveda warehouse</span>
           </label>
         </fieldset>
         {fulfillment === "WAREHOUSE" ? (
           <label className={`${fieldLabelClass()} sm:col-span-2`}>
-            Receiving warehouse
+            Warehouse
             <select className={accountingInputClass()} value={pickupLocationId} onChange={(e) => setPickupLocationId(e.target.value)}>
               <option value="">Rasudhi warehouse, Mysore</option>
               {locations.map((l) => (
@@ -269,8 +262,6 @@ export default function EditPurchaseOrderPage() {
                 <th className={purchasesTh()}>Item / Description</th>
                 <th className={purchasesTh()}>SKU</th>
                 <th className={purchasesTh(true)}>Qty</th>
-                <th className={purchasesTh(true)}>Rate</th>
-                <th className={purchasesTh(true)}>Amount</th>
               </tr>
             </thead>
             <tbody>
@@ -315,23 +306,6 @@ export default function EditPurchaseOrderPage() {
                       }
                     />
                   </td>
-                  <td className={purchasesTd(true)}>
-                    <input
-                      type="number"
-                      min={0}
-                      step={0.01}
-                      className={`${accountingInputClass()} ml-auto w-28`}
-                      value={(line.rateInPaise / 100).toFixed(2)}
-                      onChange={(e) =>
-                        setLines((prev) => {
-                          const next = [...prev];
-                          next[idx] = { ...next[idx], rateInPaise: Math.round(parseFloat(e.target.value || "0") * 100) };
-                          return next;
-                        })
-                      }
-                    />
-                  </td>
-                  <td className={`${purchasesTd(true)} ${moneyClass()}`}>{formatInrPaise(line.quantity * line.rateInPaise)}</td>
                 </tr>
               ))}
             </tbody>
@@ -355,13 +329,12 @@ export default function EditPurchaseOrderPage() {
         </label>
       </FormSection>
 
-      <p className={`text-sm ${moneyClass()}`}>Estimated total {formatInrPaise(subtotalPaise)}</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" disabled={busy} onClick={() => void save()} className={accountingButtonClass("primary")}>
           {busy ? "Saving…" : "Save changes"}
         </button>
         <Link href={`/admin/purchases/purchase-orders/${id}`} className={accountingButtonClass("secondary")}>
-          Cancel
+          Back
         </Link>
       </div>
     </PurchasesPageShell>

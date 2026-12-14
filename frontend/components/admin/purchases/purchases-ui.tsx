@@ -119,7 +119,7 @@ export function fmtPurchasesDate(iso: string | null | undefined): string {
 export function poStatusLabel(status: string): string {
   const map: Record<string, string> = {
     DRAFT: "Draft",
-    SENT: "Issued",
+    SENT: "Shared",
     PARTIALLY_RECEIVED: "Partially Received",
     RECEIVED: "Received",
     CANCELLED: "Cancelled"
@@ -147,7 +147,11 @@ export function poApprovalTone(status: string | null | undefined): AccountingBad
 }
 
 export function poFulfillmentLabel(fulfillment: string | null | undefined): string {
-  return fulfillment === "DROPSHIP" ? "Dropshipping" : "To Sarveda warehouse";
+  return fulfillment === "DROPSHIP" ? "Dropshipping" : "Sarveda warehouse";
+}
+
+export function poReadyToShare(po: { fulfillment?: string | null; approvalStatus?: string | null }): boolean {
+  return po.fulfillment === "DROPSHIP" || po.approvalStatus === "APPROVED";
 }
 
 export function poStatusTone(status: string): AccountingBadgeTone {

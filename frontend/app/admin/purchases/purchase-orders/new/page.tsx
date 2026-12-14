@@ -2,16 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { fetchAdminPickupLocations, type AdminPickupLocationRow } from "@/lib/admin-api";
 import {
-  fetchPurchasesVendors,
-  formatInrPaise,
   postPurchaseOrder,
   searchPurchasesCatalog,
   type CatalogSearchItem,
-  type LineDraft,
-  type VendorRow
+  type LineDraft
 } from "@/lib/purchases-api";
 import {
   AccountingAlert,
@@ -23,7 +20,6 @@ import {
   accountingButtonClass,
   accountingInputClass,
   fieldLabelClass,
-  moneyClass,
   purchasesTd,
   purchasesTh
 } from "@/components/admin/purchases/purchases-ui";
@@ -34,9 +30,8 @@ function emptyLine(): LineDraft {
 
 export default function NewPurchaseOrderPage() {
   const router = useRouter();
-  const [vendors, setVendors] = useState<VendorRow[]>([]);
   const [locations, setLocations] = useState<AdminPickupLocationRow[]>([]);
-  const [vendorId, setVendorId] = useState("");
+  const [vendorPickupLocationId, setVendorPickupLocationId] = useState("");
   const [fulfillment, setFulfillment] = useState<"" | "DROPSHIP" | "WAREHOUSE">("");
   const [pickupLocationId, setPickupLocationId] = useState("");
   const [referenceNumber, setReferenceNumber] = useState("");
@@ -51,14 +46,8 @@ export default function NewPurchaseOrderPage() {
   const [err, setErr] = useState<string | null>(null);
 
   useEffect(() => {
-    void fetchPurchasesVendors({ activeOnly: true }).then((d) => setVendors(d.items));
     void fetchAdminPickupLocations({ status: "active" }).then(setLocations);
   }, []);
-
-  const subtotalPaise = useMemo(
-    () => lines.reduce((s, l) => s + Math.max(0, l.quantity) * Math.max(0, l.rateInPaise), 0),
-    [lines]
-  );
 
   async function searchRow(idx: number, q: string) {
     setSearchQ((s) => ({ ...s, [idx]: q }));
@@ -89,7 +78,7 @@ export default function NewPurchaseOrderPage() {
   }
 
   async function save() {
-    if (!vendorId) {
+    if (!vendorPickupLocationId) {
       setErr("Select a vendor");
       return;
     }
@@ -106,7 +95,7 @@ export default function NewPurchaseOrderPage() {
     setErr(null);
     try {
       const { item } = await postPurchaseOrder({
-        vendorId,
+        vendorPickupLocationId,
         fulfillment,
         pickupLocationId: fulfillment === "WAREHOUSE" ? pickupLocationId || null : null,
         referenceNumber: referenceNumber || null,
@@ -134,33 +123,28 @@ export default function NewPurchaseOrderPage() {
 
   return (
     <PurchasesPageShell
-      title="New Purchase Order"
-      subtitle="Create a purchase commitment to a supplier."
+      title="New purchase order"
       compact
       actions={
         <Link href="/admin/purchases/purchase-orders" className={accountingButtonClass("secondary")}>
-          Cancel
+          Back
         </Link>
       }
     >
       {err ? <AccountingAlert tone="error">{err}</AccountingAlert> : null}
 
-      <FormSection
-        compact
-        title="Vendor & PO Details"
-        description="Who you are ordering from and basic PO references."
-      >
+      <FormSection compact title="Vendor">
         <label className={fieldLabelClass()}>
           Vendor *
           <select
             className={accountingInputClass()}
-            value={vendorId}
-            onChange={(e) => setVendorId(e.target.value)}
+            value={vendorPickupLocationId}
+            onChange={(e) => setVendorPickupLocationId(e.target.value)}
           >
             <option value="">Select vendor</option>
-            {vendors.map((v) => (
-              <option key={v.id} value={v.id}>
-                {v.name}
+            {locations.map((l) => (
+              <option key={l.id} value={l.id}>
+                {l.label}
               </option>
             ))}
           </select>
@@ -192,39 +176,31 @@ export default function NewPurchaseOrderPage() {
         </label>
       </FormSection>
 
-      <FormSection
-        compact
-        title="Ship to"
-        description="Dropshipping keeps the customer address off the purchase order. Warehouse delivery prints the Sarveda warehouse address."
-      >
+      <FormSection compact title="Ship to">
         <fieldset className={`${fieldLabelClass()} sm:col-span-2`}>
-          <legend className="mb-2 text-sm font-semibold text-[#2c2420]">Fulfilment *</legend>
-          <label className="mb-2 flex items-start gap-2 text-sm text-[#2c2420]">
+          <legend className="mb-2 text-sm font-semibold text-[#2c2420]">Ship to *</legend>
+          <label className="mb-2 flex items-center gap-2 text-sm text-[#2c2420]">
             <input
               type="radio"
               name="fulfillment"
-              className="mt-1"
               checked={fulfillment === "DROPSHIP"}
               onChange={() => setFulfillment("DROPSHIP")}
             />
-            <span>
-              Dropshipping. The PDF says the vendor ships to the customer. The customer address is not printed. You share the shipping label separately.
-            </span>
+            <span>Dropshipping</span>
           </label>
-          <label className="flex items-start gap-2 text-sm text-[#2c2420]">
+          <label className="flex items-center gap-2 text-sm text-[#2c2420]">
             <input
               type="radio"
               name="fulfillment"
-              className="mt-1"
               checked={fulfillment === "WAREHOUSE"}
               onChange={() => setFulfillment("WAREHOUSE")}
             />
-            <span>To Sarveda warehouse. The PDF includes the warehouse address.</span>
+            <span>Sarveda warehouse</span>
           </label>
         </fieldset>
         {fulfillment === "WAREHOUSE" ? (
           <label className={`${fieldLabelClass()} sm:col-span-2`}>
-            Receiving warehouse
+            Warehouse
             <select
               className={accountingInputClass()}
               value={pickupLocationId}
@@ -237,19 +213,13 @@ export default function NewPurchaseOrderPage() {
                 </option>
               ))}
             </select>
-            <span className="mt-1 block text-xs font-normal text-[#8a7060]">
-              Leave this on Rasudhi warehouse unless the goods should go to a different Sarveda pickup location.
-            </span>
           </label>
         ) : null}
       </FormSection>
 
       <AccountingSectionCard className="!p-0 overflow-hidden">
         <div className="border-b border-[#e8e2d9] px-3 py-2.5 sm:px-4">
-          <AccountingSectionHeader
-            title="Items"
-            description="Select items and enter quantities and rates."
-          />
+          <AccountingSectionHeader title="Items" />
         </div>
         <PurchasesTableWrap>
           <table className="w-full min-w-[720px] border-collapse text-sm">
@@ -258,14 +228,10 @@ export default function NewPurchaseOrderPage() {
                 <th className={purchasesTh()}>Item / Description</th>
                 <th className={purchasesTh()}>SKU</th>
                 <th className={purchasesTh(true)}>Qty</th>
-                <th className={purchasesTh(true)}>Rate</th>
-                <th className={purchasesTh()}>Tax</th>
-                <th className={purchasesTh(true)}>Amount</th>
               </tr>
             </thead>
             <tbody>
               {lines.map((line, idx) => {
-                const amount = line.quantity * line.rateInPaise;
                 return (
                   <tr key={idx} className="border-b border-[#f0ece6]">
                     <td className={`${purchasesTd()} relative min-w-[220px]`}>
@@ -313,29 +279,6 @@ export default function NewPurchaseOrderPage() {
                         }
                       />
                     </td>
-                    <td className={purchasesTd(true)}>
-                      <input
-                        type="number"
-                        min={0}
-                        step={0.01}
-                        className={`${accountingInputClass()} ml-auto w-28`}
-                        value={(line.rateInPaise / 100).toFixed(2)}
-                        onChange={(e) =>
-                          setLines((prev) => {
-                            const next = [...prev];
-                            next[idx] = {
-                              ...next[idx],
-                              rateInPaise: Math.round(parseFloat(e.target.value || "0") * 100)
-                            };
-                            return next;
-                          })
-                        }
-                      />
-                    </td>
-                    <td className={purchasesTd()}>
-                      <span className="text-xs text-[#8a7060]">{line.taxClass ?? "—"}</span>
-                    </td>
-                    <td className={`${purchasesTd(true)} ${moneyClass()}`}>{formatInrPaise(amount)}</td>
                   </tr>
                 );
               })}
@@ -353,8 +296,8 @@ export default function NewPurchaseOrderPage() {
         </div>
       </AccountingSectionCard>
 
-      <div className="grid gap-3 lg:grid-cols-[1.2fr_0.8fr]">
-        <FormSection compact title="Notes / Terms">
+      <div>
+        <FormSection compact title="Notes">
           <label className={`${fieldLabelClass()} sm:col-span-2`}>
             Notes
             <textarea
@@ -374,27 +317,6 @@ export default function NewPurchaseOrderPage() {
             />
           </label>
         </FormSection>
-
-        <AccountingSectionCard className="!p-3 sm:!p-4">
-          <AccountingSectionHeader title="Order Summary" />
-          <dl className="space-y-2 text-sm">
-            <div className="flex justify-between gap-3">
-              <dt className="text-[#8a7060]">Subtotal</dt>
-              <dd className={moneyClass()}>{formatInrPaise(subtotalPaise)}</dd>
-            </div>
-            <div className="flex justify-between gap-3">
-              <dt className="text-[#8a7060]">Tax</dt>
-              <dd className="text-xs text-[#8a7060]">Included on save</dd>
-            </div>
-            <div className="flex justify-between gap-3 border-t border-[#e8e2d9] pt-2">
-              <dt className="font-semibold text-[#2c2420]">Estimated total</dt>
-              <dd className={`text-lg ${moneyClass()}`}>{formatInrPaise(subtotalPaise)}</dd>
-            </div>
-          </dl>
-          <p className="mt-2 text-[11px] text-[#8a7060]">
-            Tax and grand total are finalized when the purchase order is saved.
-          </p>
-        </AccountingSectionCard>
       </div>
 
       <div className="flex flex-wrap gap-2">

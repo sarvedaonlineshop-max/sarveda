@@ -10,7 +10,7 @@ function decodeHtmlEntities(text: string): string {
     .replace(/&#39;/g, "'");
 }
 
-export type CourseLayoutTemplate = "STANDARD" | "SESSIONS" | "CURRICULUM" | "CUSTOM";
+export type CourseLayoutTemplate = "STANDARD" | "SESSIONS" | "CURRICULUM" | "CUSTOM" | "OFFERING";
 
 export type CourseSession = {
   sessionId: string;

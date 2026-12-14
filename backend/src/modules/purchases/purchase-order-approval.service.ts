@@ -115,6 +115,9 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
     include: { vendor: { select: { name: true } } }
   });
   if (!existing) throw new Error("Purchase order not found");
+  if (existing.fulfillment === "DROPSHIP") {
+    throw new Error("Dropshipping does not need approval.");
+  }
   if (existing.status === "CANCELLED" || existing.status === "RECEIVED") {
     throw new Error("This purchase order can no longer be sent for approval.");
   }
@@ -125,7 +128,7 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
   if (!stored) throw new Error("Could not store the purchase order PDF.");
   const link = await presignGetObjectUrl(key);
   const phone = await approverPhone();
-  const mode = existing.fulfillment === "DROPSHIP" ? "Dropshipping" : "To Sarveda warehouse";
+  const mode = "Sarveda warehouse";
   const total = `₹${(existing.totalInPaise / 100).toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
   try {
@@ -199,4 +202,39 @@ export async function applyPurchaseOrderWhatsAppDecision(phone: string, replyId:
         : `${po.poNumber} is denied.`;
   await sendWhatsAppText(phone, text);
   logger.info("purchase_order_decision", { poNumber: po.poNumber, approvalStatus: next });
+}
+
+/** Opens WhatsApp with the latest PDF. Dropshipping skips approval. Warehouse must be approved. */
+export async function sharePurchaseOrderWithVendor(id: string, requesterEmail: string): Promise<{ whatsappUrl: string }> {
+  if (!canRequestPurchaseApproval(requesterEmail)) {
+    throw new Error("Only Shiva, Accounts, Partha, or Arjun can edit or share a purchase order.");
+  }
+  const po = await prisma.purchaseOrder.findUnique({
+    where: { id },
+    include: { vendor: { select: { name: true, phone: true } } }
+  });
+  if (!po) throw new Error("Purchase order not found");
+  if (po.status === "CANCELLED") throw new Error("This purchase order is cancelled.");
+  if (po.fulfillment !== "DROPSHIP" && po.approvalStatus !== "APPROVED") {
+    throw new Error("Share after approval.");
+  }
+  const { poNumber, pdf } = await renderPurchaseOrderPdf(id);
+  const key = `purchase-orders/${poNumber}/${Date.now()}.pdf`;
+  const stored = await uploadPdf(key, pdf);
+  if (!stored) throw new Error("Could not store the purchase order PDF.");
+  const link = await presignGetObjectUrl(key);
+  const phone = toWhatsAppE164(po.vendor.phone);
+  const digits = phone?.replace(/^\+/, "") ?? "";
+  const text = `${poNumber}\n${po.vendor.name}\n${link}`;
+  const whatsappUrl = digits
+    ? `https://wa.me/${digits}?text=${encodeURIComponent(text)}`
+    : `https://wa.me/?text=${encodeURIComponent(text)}`;
+  await prisma.purchaseOrder.update({
+    where: { id },
+    data: {
+      pdfS3Key: key,
+      ...(po.status === "DRAFT" ? { status: "SENT" as const } : {})
+    }
+  });
+  return { whatsappUrl };
 }

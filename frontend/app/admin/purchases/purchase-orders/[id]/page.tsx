@@ -8,10 +8,9 @@ import {
   canRequestPurchaseApproval,
   downloadPurchaseOrderPdf,
   fetchPurchaseOrder,
-  formatInrPaise,
-  patchPurchaseOrder,
   receivePurchaseOrder,
   requestPurchaseOrderApproval,
+  sharePurchaseOrderOnWhatsApp,
   type PoLine,
   type PurchaseOrderRow
 } from "@/lib/purchases-api";
@@ -25,10 +24,10 @@ import {
   accountingButtonClass,
   accountingInputClass,
   fmtPurchasesDate,
-  moneyClass,
   poApprovalLabel,
   poApprovalTone,
   poFulfillmentLabel,
+  poReadyToShare,
   poStatusLabel,
   poStatusTone,
   purchasesTd,
@@ -81,8 +80,7 @@ export default function PurchaseOrderDetailPage() {
     setBusy(true);
     setErr(null);
     try {
-      if (po) await downloadPurchaseOrderPdf(id, po.poNumber);
-      await patchPurchaseOrder(id, { status: "SENT" });
+      await sharePurchaseOrderOnWhatsApp(id);
       await load();
     } catch (e) {
       setErr(e instanceof Error ? e.message : "Could not share this purchase order");
@@ -134,7 +132,8 @@ export default function PurchaseOrderDetailPage() {
 
   const canReceive = po.status === "SENT" || po.status === "PARTIALLY_RECEIVED";
   const locked = po.status !== "DRAFT";
-  const approved = po.approvalStatus === "APPROVED";
+  const ready = poReadyToShare(po);
+  const dropship = po.fulfillment === "DROPSHIP";
 
   return (
     <PurchasesPageShell
@@ -143,30 +142,32 @@ export default function PurchaseOrderDetailPage() {
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <AccountingStatusBadge tone={poApprovalTone(po.approvalStatus)}>
-            {poApprovalLabel(po.approvalStatus)}
+            {dropship ? "Ready" : poApprovalLabel(po.approvalStatus)}
           </AccountingStatusBadge>
           <AccountingStatusBadge tone={poStatusTone(po.status)}>
             {poStatusLabel(po.status)}
           </AccountingStatusBadge>
           <Link href="/admin/purchases/purchase-orders" className={accountingButtonClass("secondary", true)}>
-            Back to list
+            Back
           </Link>
-          <button type="button" disabled={busy} onClick={() => void downloadPdf()} className={accountingButtonClass("secondary", true)}>
-            Download PDF
-          </button>
+          {ready ? (
+            <button type="button" disabled={busy} onClick={() => void downloadPdf()} className={accountingButtonClass("secondary", true)}>
+              Download PDF
+            </button>
+          ) : null}
           {canAct && !locked ? (
             <Link href={`/admin/purchases/purchase-orders/${po.id}/edit`} className={accountingButtonClass("secondary", true)}>
               Edit
             </Link>
           ) : null}
-          {canAct && !locked ? (
+          {canAct && !locked && !dropship ? (
             <button type="button" disabled={busy} onClick={() => void requestApproval()} className={accountingButtonClass("primary", true)}>
               {busy ? "Sending…" : "Request approval"}
             </button>
           ) : null}
-          {canAct && !locked && approved ? (
+          {canAct && ready ? (
             <button type="button" disabled={busy} onClick={() => void shareWithVendor()} className={accountingButtonClass("success", true)}>
-              {busy ? "Sharing…" : "Share with vendor"}
+              {busy ? "Opening…" : "Share on WhatsApp"}
             </button>
           ) : null}
           <Link href="/admin/purchases/bills/new" className={accountingButtonClass("secondary", true)}>
@@ -194,15 +195,14 @@ export default function PurchaseOrderDetailPage() {
             <p className="mt-1 text-sm">{fmtPurchasesDate(po.expectedDeliveryDate)}</p>
           </div>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8a7060]">Total</p>
-            <p className={`mt-1 text-xl ${moneyClass()}`}>{formatInrPaise(po.totalInPaise)}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-[#8a7060]">Ship to</p>
+            <p className="mt-1 text-sm">{poFulfillmentLabel(po.fulfillment)}</p>
           </div>
         </div>
         <div className="mt-4 grid gap-2 border-t border-[#f0ece6] pt-4 text-sm sm:grid-cols-3">
           <p>
-            <span className="text-[#8a7060]">Ship to: </span>
-            {poFulfillmentLabel(po.fulfillment)}
-            {po.fulfillment === "WAREHOUSE" ? ` · ${po.pickupLocation?.label ?? "Rasudhi warehouse, Mysore"}` : ""}
+            <span className="text-[#8a7060]">Warehouse: </span>
+            {po.fulfillment === "WAREHOUSE" ? po.pickupLocation?.label ?? "Rasudhi warehouse, Mysore" : "—"}
           </p>
           <p>
             <span className="text-[#8a7060]">Reference: </span>
@@ -214,11 +214,6 @@ export default function PurchaseOrderDetailPage() {
           </p>
         </div>
         {po.notes ? <p className="mt-3 text-sm text-[#4a3f38]">{po.notes}</p> : null}
-        {canAct && !locked ? (
-          <p className="mt-3 text-sm text-[#5c534c]">
-            Request approval sends Partha the latest PDF on WhatsApp with Approve PO, Update PO, and Deny PO. After approval, Share with vendor downloads that PDF so it can be forwarded. If an update is needed, edit the order and request approval again.
-          </p>
-        ) : null}
       </AccountingSectionCard>
 
       <AccountingSectionCard className="!p-0 overflow-hidden">
@@ -233,8 +228,6 @@ export default function PurchaseOrderDetailPage() {
                 <th className={purchasesTh()}>SKU</th>
                 <th className={purchasesTh(true)}>Ordered</th>
                 <th className={purchasesTh(true)}>Received</th>
-                <th className={purchasesTh(true)}>Rate</th>
-                <th className={purchasesTh(true)}>Amount</th>
                 {canReceive ? <th className={purchasesTh(true)}>Receive now</th> : null}
               </tr>
             </thead>
@@ -245,12 +238,6 @@ export default function PurchaseOrderDetailPage() {
                   <td className={`${purchasesTd()} font-mono text-[12px]`}>{l.sku ?? "—"}</td>
                   <td className={purchasesTd(true)}>{l.quantity}</td>
                   <td className={purchasesTd(true)}>{l.receivedQty}</td>
-                  <td className={`${purchasesTd(true)} ${moneyClass()}`}>
-                    {formatInrPaise(l.rateInPaise)}
-                  </td>
-                  <td className={`${purchasesTd(true)} ${moneyClass()}`}>
-                    {formatInrPaise(l.lineTotalInPaise)}
-                  </td>
                   {canReceive ? (
                     <td className={purchasesTd(true)}>
                       <input
@@ -273,30 +260,11 @@ export default function PurchaseOrderDetailPage() {
             </tbody>
           </table>
         </PurchasesTableWrap>
-        <div className="flex flex-wrap justify-end gap-6 border-t border-[#e8e2d9] px-4 py-3 text-sm">
-          <div className="text-right">
-            <p className="text-[#8a7060]">Subtotal</p>
-            <p className={moneyClass()}>{formatInrPaise(po.subtotalInPaise)}</p>
-          </div>
-          {po.discountInPaise ? (
-            <div className="text-right">
-              <p className="text-[#8a7060]">Discount</p>
-              <p className={moneyClass()}>{formatInrPaise(po.discountInPaise)}</p>
-            </div>
-          ) : null}
-          <div className="text-right">
-            <p className="text-[#8a7060]">Grand total</p>
-            <p className={`text-lg ${moneyClass()}`}>{formatInrPaise(po.totalInPaise)}</p>
-          </div>
-        </div>
       </AccountingSectionCard>
 
       {canReceive ? (
         <AccountingSectionCard>
-          <AccountingSectionHeader
-            title="Receive goods"
-            description="Update received quantities. Inventory is updated by the existing receive action."
-          />
+          <AccountingSectionHeader title="Receive goods" />
           <button
             type="button"
             disabled={busy}
@@ -310,12 +278,9 @@ export default function PurchaseOrderDetailPage() {
 
       <AccountingSectionCard>
         <AccountingSectionHeader title="Related Bill" />
-        <p className="text-sm text-[#8a7060]">
-          Create a vendor bill for this purchase order. The PO number can be used as the reference.{" "}
-          <Link href="/admin/purchases/bills/new" className="font-semibold text-[#1c352a] underline">
-            New Bill
-          </Link>
-        </p>
+        <Link href="/admin/purchases/bills/new" className="text-sm font-semibold text-[#1c352a] underline">
+          New Bill
+        </Link>
       </AccountingSectionCard>
     </PurchasesPageShell>
   );

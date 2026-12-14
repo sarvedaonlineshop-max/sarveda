@@ -381,9 +381,12 @@ export function ContentForm({ type, itemId }: Props) {
                 <option value="CURRICULUM">Modules — topic breakdown (Yoga Therapy style)</option>
                 <option value="CUSTOM">Custom — full page in HTML below</option>
                 <option value="STANDARD">Simple overview (legacy import)</option>
+                <option value="OFFERING">Offering — dates, curriculum, and facilitators</option>
               </select>
               <p className="mt-2 text-xs text-stone-500 dark:text-stone-400">
-                {values.layoutTemplate === "SESSIONS"
+                {values.layoutTemplate === "OFFERING"
+                  ? "Public page with upcoming dates, about, curriculum, facilitators, and FAQs. Existing layouts stay unchanged."
+                  : values.layoutTemplate === "SESSIONS"
                   ? "Add each session below. Dates, venue and timings go in session fields — not the schedule table."
                   : values.layoutTemplate === "CURRICULUM"
                     ? "Overall course price is set under Pricing. Module prices are optional reference breakdown only."
@@ -538,7 +541,9 @@ export function ContentForm({ type, itemId }: Props) {
               </Field>
             ) : null}
 
-            {values.layoutTemplate === "STANDARD" || values.layoutTemplate === "CUSTOM" ? (
+            {values.layoutTemplate === "STANDARD" ||
+            values.layoutTemplate === "CUSTOM" ||
+            values.layoutTemplate === "OFFERING" ? (
               <Field label="Schedule / intake rows">
                 <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">
                   Optional batch dates when not using session or module dates.
@@ -567,7 +572,7 @@ export function ContentForm({ type, itemId }: Props) {
               </Field>
             ) : null}
 
-            {values.layoutTemplate === "CURRICULUM" ? (
+            {values.layoutTemplate === "CURRICULUM" || values.layoutTemplate === "OFFERING" ? (
               <Field label="Curriculum modules">
                 <CourseCurriculumFields
                   modules={values.courseCurriculum}

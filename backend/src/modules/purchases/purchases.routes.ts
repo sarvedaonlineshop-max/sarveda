@@ -40,6 +40,7 @@ router.get("/purchase-orders/:id", h.getPurchaseOrder);
 router.post("/purchase-orders", validateBody(createPoSchema), h.createPurchaseOrder);
 router.patch("/purchase-orders/:id", validateBody(updatePoSchema), h.updatePurchaseOrder);
 router.post("/purchase-orders/:id/request-approval", h.requestPurchaseOrderApprovalHandler);
+router.post("/purchase-orders/:id/share", h.sharePurchaseOrderHandler);
 router.get("/purchase-orders/:id/pdf", h.downloadPurchaseOrderPdf);
 router.post("/purchase-orders/:id/receive", validateBody(receivePoSchema), h.receivePurchaseOrderHandler);
 

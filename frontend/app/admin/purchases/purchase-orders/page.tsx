@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { fetchPurchaseOrders, formatInrPaise, type PurchaseOrderRow } from "@/lib/purchases-api";
+import { fetchPurchaseOrders, type PurchaseOrderRow } from "@/lib/purchases-api";
 import {
   AccountingAlert,
   AccountingEmptyState,
@@ -15,7 +15,6 @@ import {
   accountingInputClass,
   fieldLabelClass,
   fmtPurchasesDate,
-  moneyClass,
   poApprovalLabel,
   poApprovalTone,
   poFulfillmentLabel,
@@ -93,7 +92,7 @@ export default function PurchaseOrdersPage() {
       {!loading && items.length === 0 ? (
         <AccountingEmptyState
           title="No purchase orders yet"
-          description="Create a purchase order to commit purchases from a supplier."
+          description="No purchase orders yet."
         />
       ) : null}
 
@@ -107,7 +106,6 @@ export default function PurchaseOrdersPage() {
                 <th className={purchasesTh()}>Vendor</th>
                 <th className={purchasesTh()}>Ship to</th>
                 <th className={purchasesTh()}>Expected Date</th>
-                <th className={purchasesTh(true)}>Amount</th>
                 <th className={purchasesTh()}>Approval</th>
                 <th className={purchasesTh()}>Status</th>
                 <th className={purchasesTh(true)}>Actions</th>
@@ -125,12 +123,9 @@ export default function PurchaseOrdersPage() {
                   <td className={purchasesTd()}>{po.vendor?.name ?? "—"}</td>
                   <td className={purchasesTd()}>{poFulfillmentLabel(po.fulfillment)}</td>
                   <td className={purchasesTd()}>{fmtPurchasesDate(po.expectedDeliveryDate)}</td>
-                  <td className={`${purchasesTd(true)} ${moneyClass()}`}>
-                    {formatInrPaise(po.totalInPaise)}
-                  </td>
                   <td className={purchasesTd()}>
                     <AccountingStatusBadge tone={poApprovalTone(po.approvalStatus)}>
-                      {poApprovalLabel(po.approvalStatus)}
+                      {po.fulfillment === "DROPSHIP" ? "Ready" : poApprovalLabel(po.approvalStatus)}
                     </AccountingStatusBadge>
                   </td>
                   <td className={purchasesTd()}>

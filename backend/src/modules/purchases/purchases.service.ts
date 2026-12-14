@@ -214,6 +214,32 @@ export const vendorInclude = {
   _count: { select: { purchaseOrders: true, bills: true, expenses: true } }
 } satisfies Prisma.VendorInclude;
 
+/** Vendor row for a pickup location, matched by the location name. */
+export async function ensureVendorFromPickupLocation(pickupLocationId: string) {
+  const loc = await prisma.pickupLocation.findFirst({
+    where: { id: pickupLocationId, isActive: true }
+  });
+  if (!loc) throw new Error("Select a vendor");
+  const name = loc.label.trim();
+  const existing = await prisma.vendor.findFirst({
+    where: { name: { equals: name, mode: "insensitive" }, isActive: true }
+  });
+  const address = {
+    phone: loc.phone,
+    email: loc.email,
+    billingLine1: loc.line1,
+    billingLine2: loc.line2,
+    billingCity: loc.city,
+    billingState: loc.state,
+    billingPostalCode: loc.postalCode,
+    billingCountry: loc.country || "IN"
+  };
+  if (existing) {
+    return prisma.vendor.update({ where: { id: existing.id }, data: address });
+  }
+  return prisma.vendor.create({ data: { name, ...address } });
+}
+
 export const poInclude = {
   vendor: { select: { id: true, name: true, email: true, phone: true, gstin: true } },
   pickupLocation: { select: { id: true, label: true } },

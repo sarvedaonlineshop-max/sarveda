@@ -8,7 +8,7 @@ function stripHtml(html: string): string {
 }
 
 /** Same offer id the Merchant feed puts on the product link. */
-function merchantOfferParam(variant: ProductVariantDetail): string {
+export function merchantOfferParam(variant: ProductVariantDetail): string {
   const woo = variant.wooCommerceVariationId;
   if (typeof woo === "number" && Number.isInteger(woo) && woo > 0) return String(woo);
   return `sv_${variant.id}`;

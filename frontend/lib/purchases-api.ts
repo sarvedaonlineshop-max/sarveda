@@ -219,6 +219,13 @@ export async function patchPurchaseOrder(id: string, body: Record<string, unknow
   return purchasesFetch<{ item: PurchaseOrderRow }>(`/api/admin/purchases/purchase-orders/${id}`, { method: "PATCH", body: JSON.stringify(body) });
 }
 
+export async function sharePurchaseOrderOnWhatsApp(id: string) {
+  const data = await purchasesFetch<{ whatsappUrl: string }>(`/api/admin/purchases/purchase-orders/${id}/share`, {
+    method: "POST"
+  });
+  window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
+}
+
 export async function requestPurchaseOrderApproval(id: string) {
   return purchasesFetch<{ item: PurchaseOrderRow }>(`/api/admin/purchases/purchase-orders/${id}/request-approval`, {
     method: "POST"
