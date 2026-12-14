@@ -6,7 +6,8 @@
 export type StaffMenuKind = "catalog" | "orders-desk" | "ads" | "store-without-insights";
 
 const CATALOG = ["prakash@sarveda.com", "riya@sarveda.com"] as const;
-const ORDERS_DESK = ["santhosh@sarveda.com", "varun@sarveda.com"] as const;
+const ORDERS_DESK = ["santhosh@sarveda.com", "varun@sarveda.com", "amit@sarveda.com"] as const;
+const DASHBOARD_ORDERS_DESK = ["varun@sarveda.com", "amit@sarveda.com"] as const;
 const ADS = ["astha@sarveda.com", "rahul@sarveda.com"] as const;
 const STORE_WITHOUT_INSIGHTS = ["shiva@sarveda.com"] as const;
 
@@ -27,9 +28,9 @@ export function isAdsReportAdmin(email: string | null | undefined): boolean {
   return staffMenuKind(email) === "ads";
 }
 
-/** Varun keeps the order desk and also opens the store dashboard. Santhosh does not. */
+/** Varun and Amit keep the order desk and also open the store dashboard. Santhosh does not. */
 export function staffSeesDashboard(email: string | null | undefined): boolean {
-  return norm(email) === "varun@sarveda.com";
+  return (DASHBOARD_ORDERS_DESK as readonly string[]).includes(norm(email));
 }
 
 export function staffMenuHome(email: string | null | undefined): string | null {
