@@ -19,6 +19,9 @@ import {
   AccountingSectionCard,
   AccountingSectionHeader,
   FormSection,
+  isSarvedaWarehouseLabel,
+  PoBackLink,
+  PoCatalogHits,
   PurchasesPageShell,
   PurchasesTableWrap,
   accountingButtonClass,
@@ -48,9 +51,8 @@ export default function EditPurchaseOrderPage() {
   const [locations, setLocations] = useState<AdminPickupLocationRow[]>([]);
   const [vendorPickupLocationId, setVendorPickupLocationId] = useState("");
   const [fulfillment, setFulfillment] = useState<PurchaseFulfillment>("WAREHOUSE");
-  const [pickupLocationId, setPickupLocationId] = useState("");
-  const [referenceNumber, setReferenceNumber] = useState("");
-  const [paymentTerms, setPaymentTerms] = useState("");
+  const [searchAnchor, setSearchAnchor] = useState<HTMLInputElement | null>(null);
+  const [openSearch, setOpenSearch] = useState<number | null>(null);
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState("");
   const [notes, setNotes] = useState("");
   const [terms, setTerms] = useState("");
@@ -73,9 +75,6 @@ export default function EditPurchaseOrderPage() {
         );
         setVendorPickupLocationId(match?.id ?? "");
         setFulfillment(item.fulfillment === "DROPSHIP" ? "DROPSHIP" : "WAREHOUSE");
-        setPickupLocationId(item.pickupLocationId ?? "");
-        setReferenceNumber(item.referenceNumber ?? "");
-        setPaymentTerms(item.paymentTerms ?? "");
         setExpectedDeliveryDate(dateInputValue(item.expectedDeliveryDate));
         setNotes(item.notes ?? "");
         setTerms(item.termsAndConditions ?? "");
@@ -139,9 +138,8 @@ export default function EditPurchaseOrderPage() {
       await patchPurchaseOrder(id, {
         vendorPickupLocationId,
         fulfillment,
-        pickupLocationId: fulfillment === "WAREHOUSE" ? pickupLocationId || null : null,
-        referenceNumber: referenceNumber || null,
-        paymentTerms,
+        pickupLocationId: null,
+        paymentTerms: "Due on Receipt",
         expectedDeliveryDate: expectedDeliveryDate || null,
         notes: notes || null,
         termsAndConditions: terms || null,
@@ -182,11 +180,7 @@ export default function EditPurchaseOrderPage() {
     <PurchasesPageShell
       title="Edit purchase order"
       compact
-      actions={
-        <Link href={`/admin/purchases/purchase-orders/${id}`} className={accountingButtonClass("secondary")}>
-          Back
-        </Link>
-      }
+      leading={<PoBackLink href={`/admin/purchases/purchase-orders/${id}`} />}
     >
       {err ? <AccountingAlert tone="error">{err}</AccountingAlert> : null}
 
@@ -198,17 +192,15 @@ export default function EditPurchaseOrderPage() {
             value={vendorPickupLocationId}
             onChange={(e) => setVendorPickupLocationId(e.target.value)}
           >
-            <option value="">Select vendor</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
+            <option value="" hidden />
+            {locations
+              .filter((l) => !isSarvedaWarehouseLabel(l.label) || l.id === vendorPickupLocationId)
+              .map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
           </select>
-        </label>
-        <label className={fieldLabelClass()}>
-          Reference
-          <input className={accountingInputClass()} value={referenceNumber} onChange={(e) => setReferenceNumber(e.target.value)} />
         </label>
         <label className={fieldLabelClass()}>
           Expected delivery date
@@ -218,10 +210,6 @@ export default function EditPurchaseOrderPage() {
             value={expectedDeliveryDate}
             onChange={(e) => setExpectedDeliveryDate(e.target.value)}
           />
-        </label>
-        <label className={fieldLabelClass()}>
-          Payment terms
-          <input className={accountingInputClass()} value={paymentTerms} onChange={(e) => setPaymentTerms(e.target.value)} />
         </label>
       </FormSection>
 
@@ -236,22 +224,9 @@ export default function EditPurchaseOrderPage() {
             <span>Sarveda warehouse</span>
           </label>
         </fieldset>
-        {fulfillment === "WAREHOUSE" ? (
-          <label className={`${fieldLabelClass()} sm:col-span-2`}>
-            Warehouse
-            <select className={accountingInputClass()} value={pickupLocationId} onChange={(e) => setPickupLocationId(e.target.value)}>
-              <option value="">Rasudhi warehouse, Mysore</option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
       </FormSection>
 
-      <AccountingSectionCard className="!p-0 overflow-hidden">
+      <AccountingSectionCard className="!p-0">
         <div className="border-b border-[#e8e2d9] px-3 py-2.5 sm:px-4">
           <AccountingSectionHeader title="Items" />
         </div>
@@ -271,7 +246,13 @@ export default function EditPurchaseOrderPage() {
                     <input
                       className={accountingInputClass()}
                       value={searchQ[idx] ?? line.itemName}
+                      onFocus={(e) => {
+                        setOpenSearch(idx);
+                        setSearchAnchor(e.currentTarget);
+                      }}
                       onChange={(e) => {
+                        setOpenSearch(idx);
+                        setSearchAnchor(e.currentTarget);
                         void searchRow(idx, e.target.value);
                         setLines((prev) => {
                           const next = [...prev];
@@ -280,15 +261,11 @@ export default function EditPurchaseOrderPage() {
                         });
                       }}
                     />
-                    {(searchHits[idx]?.length ?? 0) > 0 ? (
-                      <div className="absolute z-20 mt-1 max-h-40 w-[min(100%,22rem)] overflow-auto rounded-lg border border-[#e8e2d9] bg-white shadow-md">
-                        {searchHits[idx]?.map((hit) => (
-                          <button key={hit.variantId} type="button" className="block w-full px-2 py-1.5 text-left text-xs hover:bg-[#faf5ec]" onClick={() => pickItem(idx, hit)}>
-                            {hit.itemName} · {hit.sku}
-                          </button>
-                        ))}
-                      </div>
-                    ) : null}
+                    <PoCatalogHits
+                      anchor={openSearch === idx ? searchAnchor : null}
+                      hits={searchHits[idx] ?? []}
+                      onPick={(hit) => pickItem(idx, hit)}
+                    />
                   </td>
                   <td className={`${purchasesTd()} font-mono text-[12px]`}>{line.sku ?? "—"}</td>
                   <td className={purchasesTd(true)}>
@@ -318,13 +295,13 @@ export default function EditPurchaseOrderPage() {
         </div>
       </AccountingSectionCard>
 
-      <FormSection compact title="Notes / Terms">
+      <FormSection compact title="Notes">
         <label className={`${fieldLabelClass()} sm:col-span-2`}>
-          Notes
+          Notes (optional)
           <textarea className={`${accountingInputClass()} h-auto min-h-[4rem] py-2`} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
         <label className={`${fieldLabelClass()} sm:col-span-2`}>
-          Terms &amp; conditions
+          Terms &amp; conditions (optional)
           <textarea className={`${accountingInputClass()} h-auto min-h-[4rem] py-2`} rows={2} value={terms} onChange={(e) => setTerms(e.target.value)} />
         </label>
       </FormSection>
@@ -333,9 +310,6 @@ export default function EditPurchaseOrderPage() {
         <button type="button" disabled={busy} onClick={() => void save()} className={accountingButtonClass("primary")}>
           {busy ? "Saving…" : "Save changes"}
         </button>
-        <Link href={`/admin/purchases/purchase-orders/${id}`} className={accountingButtonClass("secondary")}>
-          Back
-        </Link>
       </div>
     </PurchasesPageShell>
   );

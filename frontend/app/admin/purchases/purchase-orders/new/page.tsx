@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { fetchAdminPickupLocations, type AdminPickupLocationRow } from "@/lib/admin-api";
@@ -15,6 +14,9 @@ import {
   AccountingSectionCard,
   AccountingSectionHeader,
   FormSection,
+  isSarvedaWarehouseLabel,
+  PoBackLink,
+  PoCatalogHits,
   PurchasesPageShell,
   PurchasesTableWrap,
   accountingButtonClass,
@@ -33,9 +35,8 @@ export default function NewPurchaseOrderPage() {
   const [locations, setLocations] = useState<AdminPickupLocationRow[]>([]);
   const [vendorPickupLocationId, setVendorPickupLocationId] = useState("");
   const [fulfillment, setFulfillment] = useState<"" | "DROPSHIP" | "WAREHOUSE">("");
-  const [pickupLocationId, setPickupLocationId] = useState("");
-  const [referenceNumber, setReferenceNumber] = useState("");
-  const [paymentTerms, setPaymentTerms] = useState("Due on Receipt");
+  const [searchAnchor, setSearchAnchor] = useState<HTMLInputElement | null>(null);
+  const [openSearch, setOpenSearch] = useState<number | null>(null);
   const [expectedDeliveryDate, setExpectedDeliveryDate] = useState("");
   const [notes, setNotes] = useState("");
   const [terms, setTerms] = useState("");
@@ -97,9 +98,8 @@ export default function NewPurchaseOrderPage() {
       const { item } = await postPurchaseOrder({
         vendorPickupLocationId,
         fulfillment,
-        pickupLocationId: fulfillment === "WAREHOUSE" ? pickupLocationId || null : null,
-        referenceNumber: referenceNumber || null,
-        paymentTerms,
+        pickupLocationId: null,
+        paymentTerms: "Due on Receipt",
         expectedDeliveryDate: expectedDeliveryDate || null,
         notes: notes || null,
         termsAndConditions: terms || null,
@@ -125,11 +125,7 @@ export default function NewPurchaseOrderPage() {
     <PurchasesPageShell
       title="New purchase order"
       compact
-      actions={
-        <Link href="/admin/purchases/purchase-orders" className={accountingButtonClass("secondary")}>
-          Back
-        </Link>
-      }
+      leading={<PoBackLink href="/admin/purchases/purchase-orders" />}
     >
       {err ? <AccountingAlert tone="error">{err}</AccountingAlert> : null}
 
@@ -141,21 +137,15 @@ export default function NewPurchaseOrderPage() {
             value={vendorPickupLocationId}
             onChange={(e) => setVendorPickupLocationId(e.target.value)}
           >
-            <option value="">Select vendor</option>
-            {locations.map((l) => (
-              <option key={l.id} value={l.id}>
-                {l.label}
-              </option>
-            ))}
+            <option value="" hidden />
+            {locations
+              .filter((l) => !isSarvedaWarehouseLabel(l.label))
+              .map((l) => (
+                <option key={l.id} value={l.id}>
+                  {l.label}
+                </option>
+              ))}
           </select>
-        </label>
-        <label className={fieldLabelClass()}>
-          Reference
-          <input
-            className={accountingInputClass()}
-            value={referenceNumber}
-            onChange={(e) => setReferenceNumber(e.target.value)}
-          />
         </label>
         <label className={fieldLabelClass()}>
           Expected delivery date
@@ -166,19 +156,10 @@ export default function NewPurchaseOrderPage() {
             onChange={(e) => setExpectedDeliveryDate(e.target.value)}
           />
         </label>
-        <label className={fieldLabelClass()}>
-          Payment terms
-          <input
-            className={accountingInputClass()}
-            value={paymentTerms}
-            onChange={(e) => setPaymentTerms(e.target.value)}
-          />
-        </label>
       </FormSection>
 
       <FormSection compact title="Ship to">
         <fieldset className={`${fieldLabelClass()} sm:col-span-2`}>
-          <legend className="mb-2 text-sm font-semibold text-[#2c2420]">Ship to *</legend>
           <label className="mb-2 flex items-center gap-2 text-sm text-[#2c2420]">
             <input
               type="radio"
@@ -198,26 +179,9 @@ export default function NewPurchaseOrderPage() {
             <span>Sarveda warehouse</span>
           </label>
         </fieldset>
-        {fulfillment === "WAREHOUSE" ? (
-          <label className={`${fieldLabelClass()} sm:col-span-2`}>
-            Warehouse
-            <select
-              className={accountingInputClass()}
-              value={pickupLocationId}
-              onChange={(e) => setPickupLocationId(e.target.value)}
-            >
-              <option value="">Rasudhi warehouse, Mysore</option>
-              {locations.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.label}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : null}
       </FormSection>
 
-      <AccountingSectionCard className="!p-0 overflow-hidden">
+      <AccountingSectionCard className="!p-0">
         <div className="border-b border-[#e8e2d9] px-3 py-2.5 sm:px-4">
           <AccountingSectionHeader title="Items" />
         </div>
@@ -238,7 +202,13 @@ export default function NewPurchaseOrderPage() {
                       <input
                         className={accountingInputClass()}
                         value={searchQ[idx] ?? line.itemName}
+                        onFocus={(e) => {
+                          setOpenSearch(idx);
+                          setSearchAnchor(e.currentTarget);
+                        }}
                         onChange={(e) => {
+                          setOpenSearch(idx);
+                          setSearchAnchor(e.currentTarget);
                           void searchRow(idx, e.target.value);
                           setLines((prev) => {
                             const next = [...prev];
@@ -248,20 +218,11 @@ export default function NewPurchaseOrderPage() {
                         }}
                         placeholder="Search catalog…"
                       />
-                      {(searchHits[idx]?.length ?? 0) > 0 ? (
-                        <div className="absolute z-20 mt-1 max-h-40 w-[min(100%,22rem)] overflow-auto rounded-lg border border-[#e8e2d9] bg-white shadow-md">
-                          {searchHits[idx]?.map((hit) => (
-                            <button
-                              key={hit.variantId}
-                              type="button"
-                              className="block w-full px-2 py-1.5 text-left text-xs hover:bg-[#faf5ec]"
-                              onClick={() => pickItem(idx, hit)}
-                            >
-                              {hit.itemName} · {hit.sku}
-                            </button>
-                          ))}
-                        </div>
-                      ) : null}
+                      <PoCatalogHits
+                        anchor={openSearch === idx ? searchAnchor : null}
+                        hits={searchHits[idx] ?? []}
+                        onPick={(hit) => pickItem(idx, hit)}
+                      />
                     </td>
                     <td className={`${purchasesTd()} font-mono text-[12px]`}>{line.sku ?? "—"}</td>
                     <td className={purchasesTd(true)}>
@@ -299,7 +260,7 @@ export default function NewPurchaseOrderPage() {
       <div>
         <FormSection compact title="Notes">
           <label className={`${fieldLabelClass()} sm:col-span-2`}>
-            Notes
+            Notes (optional)
             <textarea
               className={`${accountingInputClass()} h-auto min-h-[4rem] py-2`}
               rows={2}
@@ -308,7 +269,7 @@ export default function NewPurchaseOrderPage() {
             />
           </label>
           <label className={`${fieldLabelClass()} sm:col-span-2`}>
-            Terms &amp; conditions
+            Terms &amp; conditions (optional)
             <textarea
               className={`${accountingInputClass()} h-auto min-h-[4rem] py-2`}
               rows={2}
@@ -328,9 +289,6 @@ export default function NewPurchaseOrderPage() {
         >
           {busy ? "Saving…" : "Save purchase order"}
         </button>
-        <Link href="/admin/purchases/purchase-orders" className={accountingButtonClass("secondary")}>
-          Cancel
-        </Link>
       </div>
     </PurchasesPageShell>
   );

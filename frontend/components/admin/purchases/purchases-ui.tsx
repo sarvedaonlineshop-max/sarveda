@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReactNode } from "react";
+import { useLayoutEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 
 import {
   AccountingAlert,
@@ -36,23 +37,102 @@ export function PurchasesPageShell({
   title,
   subtitle,
   actions,
+  leading,
   children,
   compact
 }: {
   title: string;
   subtitle?: string;
   actions?: ReactNode;
+  leading?: ReactNode;
   children: ReactNode;
   compact?: boolean;
 }) {
   return (
     <div className={compact ? "space-y-4" : "space-y-5"}>
       <div className="flex flex-wrap items-start justify-between gap-3">
-        <AccountingPageHeader title={title} subtitle={subtitle} />
+        <div className="flex min-w-0 items-start gap-1">
+          {leading}
+          <AccountingPageHeader title={title} subtitle={subtitle} />
+        </div>
         {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
       </div>
       {children}
     </div>
+  );
+}
+
+export function PoBackLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      aria-label="Back"
+      className="mt-1 inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#1c352a] hover:bg-[#f3eee6]"
+    >
+      <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+        <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
+      </svg>
+    </Link>
+  );
+}
+
+export function isSarvedaWarehouseLabel(label: string): boolean {
+  return /sarveda/i.test(label);
+}
+
+type CatalogHit = { variantId: string; itemName: string; sku: string };
+
+export function PoCatalogHits<T extends CatalogHit>({
+  anchor,
+  hits,
+  onPick
+}: {
+  anchor: HTMLElement | null;
+  hits: T[];
+  onPick: (hit: T) => void;
+}) {
+  const [rect, setRect] = useState<DOMRect | null>(null);
+
+  useLayoutEffect(() => {
+    if (!anchor || hits.length === 0) {
+      setRect(null);
+      return;
+    }
+    const update = () => setRect(anchor.getBoundingClientRect());
+    update();
+    window.addEventListener("resize", update);
+    window.addEventListener("scroll", update, true);
+    return () => {
+      window.removeEventListener("resize", update);
+      window.removeEventListener("scroll", update, true);
+    };
+  }, [anchor, hits]);
+
+  if (!rect || hits.length === 0 || typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className="max-h-56 overflow-auto rounded-lg border border-[#e8e2d9] bg-white shadow-lg"
+      style={{
+        position: "fixed",
+        top: rect.bottom + 4,
+        left: rect.left,
+        width: Math.max(rect.width, 280),
+        zIndex: 80
+      }}
+    >
+      {hits.map((hit) => (
+        <button
+          key={hit.variantId}
+          type="button"
+          className="block w-full px-3 py-2 text-left text-sm text-[#2c2420] hover:bg-[#faf5ec]"
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onPick(hit)}
+        >
+          {hit.itemName} · {hit.sku}
+        </button>
+      ))}
+    </div>,
+    document.body
   );
 }
 

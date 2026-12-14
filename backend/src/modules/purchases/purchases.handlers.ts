@@ -346,7 +346,7 @@ export async function createPurchaseOrder(req: Request, res: Response, next: Nex
         referenceNumber: body.referenceNumber?.trim() || null,
         orderDate: parseDate(body.orderDate ?? undefined),
         expectedDeliveryDate: body.expectedDeliveryDate ? parseDate(body.expectedDeliveryDate) : null,
-        paymentTerms: body.paymentTerms?.trim() || null,
+        paymentTerms: body.paymentTerms?.trim() || "Due on Receipt",
         shipmentPreference: body.shipmentPreference?.trim() || null,
         reverseCharge: body.reverseCharge ?? false,
         taxTreatment: body.taxTreatment?.trim() || "At Transaction Level",
