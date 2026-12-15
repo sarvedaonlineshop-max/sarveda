@@ -8,6 +8,8 @@ export type InstagramInboundAttachment = {
 export type InstagramInbound = {
   mid: string;
   senderId: string;
+  /** Professional account that received the DM (webhook entry id). */
+  businessId: string;
   text: string;
   attachments: InstagramInboundAttachment[];
 };
@@ -70,7 +72,9 @@ export function parseInstagramWebhook(body: unknown): InstagramInbound[] {
   const out: InstagramInbound[] = [];
 
   for (const entry of entries) {
-    const messaging = Array.isArray(asRecord(entry)?.messaging) ? (asRecord(entry)!.messaging as unknown[]) : [];
+    const entryRecord = asRecord(entry);
+    const entryId = asString(entryRecord?.id) || "";
+    const messaging = Array.isArray(entryRecord?.messaging) ? (entryRecord.messaging as unknown[]) : [];
     for (const item of messaging) {
       const event = asRecord(item);
       const message = asRecord(event?.message);
@@ -79,6 +83,7 @@ export function parseInstagramWebhook(body: unknown): InstagramInbound[] {
       const mid = asString(message.mid);
       const senderId = asString(asRecord(event.sender)?.id);
       if (!mid || !senderId) continue;
+      const businessId = entryId || asString(asRecord(event.recipient)?.id) || "";
 
       const attachments: InstagramInboundAttachment[] = [];
       const rawAttachments = Array.isArray(message.attachments) ? message.attachments : [];
@@ -95,6 +100,7 @@ export function parseInstagramWebhook(body: unknown): InstagramInbound[] {
       out.push({
         mid,
         senderId,
+        businessId,
         text: bodyText || (attachments.length ? attachmentLabel(attachments[0]!.type) : "[message]"),
         attachments
       });

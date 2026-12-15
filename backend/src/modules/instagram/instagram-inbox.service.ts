@@ -9,6 +9,14 @@ import { publishEnquiryEvent } from "../enquiries/enquiry-realtime";
 import { completeOpenFollowUpsForThread } from "../enquiries/enquiry-follow-up.service";
 import { ENQUIRY_MEDIA_S3_PREFIX } from "../enquiries/enquiries.constants";
 import {
+  accountForBusinessId,
+  accountForContextTitle,
+  graphBaseForToken,
+  instagramAccountLabel,
+  instagramAccounts,
+  type InstagramAccount
+} from "./instagram-accounts";
+import {
   isAllowedInstagramMediaUrl,
   parseInstagramWebhook,
   type InstagramInbound
@@ -27,34 +35,28 @@ export function instagramConfig() {
   };
 }
 
-function instagramAccountLabel(): string | undefined {
-  const name = process.env.INSTAGRAM_ACCOUNT_USERNAME?.trim().replace(/^@/, "");
-  return name ? `Instagram · @${name}` : undefined;
-}
-
 export function isInstagramMessagingConfigured(): boolean {
   const cfg = instagramConfig();
-  return Boolean(cfg.appSecret && cfg.pageAccessToken && cfg.igUserId && cfg.verifyToken);
+  return Boolean(cfg.appSecret && cfg.verifyToken && instagramAccounts().length > 0);
 }
 
 function syntheticIgEmail(igUserId: string): string {
   return `ig-${igUserId}@instagram.invalid`;
 }
 
-function graphBase(): string {
-  // Instagram Login tokens (IGAA...) talk to graph.instagram.com. Page tokens stay on Facebook.
-  const token = instagramConfig().pageAccessToken;
-  const host = token.startsWith("IG") ? "graph.instagram.com" : "graph.facebook.com";
-  return `https://${host}/${instagramConfig().graphVersion}`;
+function graphBase(token: string): string {
+  return graphBaseForToken(token, instagramConfig().graphVersion);
 }
 
-async function fetchInstagramProfile(igsid: string): Promise<string | null> {
-  const token = instagramConfig().pageAccessToken;
-  if (!token) return null;
+async function fetchInstagramProfile(
+  igsid: string,
+  account: InstagramAccount | undefined
+): Promise<string | null> {
+  if (!account) return null;
   try {
-    const url = `${graphBase()}/${encodeURIComponent(igsid)}?fields=name,username`;
+    const url = `${graphBase(account.token)}/${encodeURIComponent(igsid)}?fields=name,username`;
     const res = await fetch(url, {
-      headers: { Authorization: `Bearer ${token}` },
+      headers: { Authorization: `Bearer ${account.token}` },
       signal: AbortSignal.timeout(2500)
     });
     if (!res.ok) return null;
@@ -92,8 +94,11 @@ function extFor(type: string, url: string, contentType: string | null): string {
   return "bin";
 }
 
-async function fetchAllowedMedia(startUrl: string, timeoutMs: number): Promise<Response | null> {
-  const token = instagramConfig().pageAccessToken;
+async function fetchAllowedMedia(
+  startUrl: string,
+  timeoutMs: number,
+  token: string
+): Promise<Response | null> {
   let current = startUrl;
   for (let hop = 0; hop < 3; hop++) {
     if (!isAllowedInstagramMediaUrl(current)) return null;
@@ -121,9 +126,10 @@ async function mirrorInstagramMedia(input: {
   messageId: string;
   type: string;
   url: string;
+  token: string;
 }): Promise<boolean> {
   if (!isAllowedInstagramMediaUrl(input.url)) return false;
-  const res = await fetchAllowedMedia(input.url, input.type === "video" ? 90_000 : 45_000);
+  const res = await fetchAllowedMedia(input.url, input.type === "video" ? 90_000 : 45_000, input.token);
   if (!res || !res.ok) {
     logger.warn("instagram_inbound_media_fetch_failed", {
       status: res?.status ?? 0,
@@ -162,14 +168,29 @@ export async function storeInstagramInbound(msg: InstagramInbound): Promise<void
   }
 
   const now = new Date();
-  const profileName = await fetchInstagramProfile(msg.senderId);
+  const account = accountForBusinessId(msg.businessId);
+  const label = account
+    ? instagramAccountLabel(account.username)
+    : msg.businessId
+      ? `Instagram · ${msg.businessId}`
+      : undefined;
+  const profileName = await fetchInstagramProfile(msg.senderId, account);
   const displayName = profileName || "Instagram";
   const email = syntheticIgEmail(msg.senderId);
+  const legacyShaala = account?.username.toLowerCase() === "sarveda.shaala";
 
   let thread = await prisma.enquiryThread.findFirst({
-    where: { source: "INSTAGRAM", igUserId: msg.senderId },
+    where: {
+      source: "INSTAGRAM",
+      igUserId: msg.senderId,
+      ...(label
+        ? legacyShaala
+          ? { OR: [{ contextTitle: label }, { contextTitle: null }] }
+          : { contextTitle: label }
+        : {})
+    },
     orderBy: { lastMessageAt: "desc" },
-    select: { id: true, customerName: true }
+    select: { id: true, customerName: true, contextTitle: true }
   });
 
   if (!thread) {
@@ -179,12 +200,12 @@ export async function storeInstagramInbound(msg: InstagramInbound): Promise<void
         customerName: displayName,
         customerEmail: email,
         igUserId: msg.senderId,
-        contextTitle: instagramAccountLabel(),
+        contextTitle: label,
         unreadByAdmin: true,
         lastMessageAt: now,
         lastCustomerMessageAt: now
       },
-      select: { id: true, customerName: true }
+      select: { id: true, customerName: true, contextTitle: true }
     });
   }
 
@@ -224,7 +245,8 @@ export async function storeInstagramInbound(msg: InstagramInbound): Promise<void
       await mirrorInstagramMedia({
         messageId: created.id,
         type: attachment.type,
-        url: attachment.url
+        url: attachment.url,
+        token: account?.token || ""
       });
     } catch (err) {
       logger.warn("instagram_inbound_media_mirror_failed", {
@@ -244,12 +266,17 @@ export async function storeInstagramInbound(msg: InstagramInbound): Promise<void
       lastCustomerMessageAt: now,
       ...(profileName && (thread.customerName === "Instagram" || !thread.customerName.trim())
         ? { customerName: profileName }
-        : {})
+        : {}),
+      ...(label && !thread.contextTitle ? { contextTitle: label } : {})
     }
   });
 
   publishEnquiryEvent({ type: "message_changed", threadId: thread.id });
-  logger.info("instagram_inbound_stored", { threadId: thread.id, mid: msg.mid });
+  logger.info("instagram_inbound_stored", {
+    threadId: thread.id,
+    mid: msg.mid,
+    account: account?.username || null
+  });
 }
 
 export async function ingestInstagramWebhook(body: unknown): Promise<number> {
@@ -277,15 +304,11 @@ function outboundKind(file: OutboundAttachment): "image" | "video" | "audio" | "
   return "file";
 }
 
-async function graphSend(payload: Record<string, unknown>): Promise<string> {
-  const cfg = instagramConfig();
-  if (!cfg.pageAccessToken || !cfg.igUserId) {
-    throw new Error("Instagram messaging is not configured on the server.");
-  }
-  const res = await fetch(`${graphBase()}/${encodeURIComponent(cfg.igUserId)}/messages`, {
+async function graphSend(account: InstagramAccount, payload: Record<string, unknown>): Promise<string> {
+  const res = await fetch(`${graphBase(account.token)}/${encodeURIComponent(account.sendUserId)}/messages`, {
     method: "POST",
     headers: {
-      Authorization: `Bearer ${cfg.pageAccessToken}`,
+      Authorization: `Bearer ${account.token}`,
       "Content-Type": "application/json"
     },
     body: JSON.stringify(payload),
@@ -307,12 +330,19 @@ export async function sendInstagramAdminReply(input: {
     id: string;
     igUserId: string | null;
     lastCustomerMessageAt: Date | null;
+    contextTitle?: string | null;
   };
   admin: { id: string; email: string; name: string | null };
   adminName: string;
   body: string;
   attachments: OutboundAttachment[];
 }) {
+  const account = accountForContextTitle(input.thread.contextTitle);
+  if (!account) {
+    throw new Error(
+      "This chat is not tied to @sarveda.shaala or @sarveda_life, so the reply cannot be sent."
+    );
+  }
   const igUserId = input.thread.igUserId?.trim();
   if (!igUserId) throw new Error("This Instagram chat has no customer id.");
   const last = input.thread.lastCustomerMessageAt;
@@ -328,13 +358,13 @@ export async function sendInstagramAdminReply(input: {
     throw new Error("Instagram replies can be at most 1,000 characters.");
   }
   if (text) {
-    mid = await graphSend({
+    mid = await graphSend(account, {
       recipient: { id: igUserId },
       message: { text }
     });
   }
   for (const file of input.attachments) {
-    const sent = await graphSend({
+    const sent = await graphSend(account, {
       recipient: { id: igUserId },
       message: {
         attachment: {
@@ -378,7 +408,8 @@ export async function sendInstagramAdminReply(input: {
     threadId: input.thread.id,
     adminId: input.admin.id,
     mid: mid || null,
-    attachmentCount: input.attachments.length
+    attachmentCount: input.attachments.length,
+    account: account.username
   });
   return message;
 }

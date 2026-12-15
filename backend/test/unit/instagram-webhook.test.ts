@@ -1,6 +1,7 @@
 import { createHmac } from "crypto";
 import { describe, expect, it } from "vitest";
 
+import { accountForBusinessId, accountForContextTitle } from "../../src/modules/instagram/instagram-accounts";
 import {
   isAllowedInstagramMediaUrl,
   parseInstagramWebhook,
@@ -54,10 +55,31 @@ describe("parseInstagramWebhook", () => {
       {
         mid: "m1",
         senderId: "customer-1",
+        businessId: "",
         text: "Do you ship to the UK?",
         attachments: []
       }
     ]);
+  });
+
+  it("records which Instagram account received the DM", () => {
+    const events = parseInstagramWebhook({
+      object: "instagram",
+      entry: [
+        {
+          id: "17841467620649893",
+          messaging: [
+            {
+              sender: { id: "customer-9" },
+              recipient: { id: "17841467620649893" },
+              message: { mid: "m9", text: "Hi" }
+            }
+          ]
+        }
+      ]
+    });
+    expect(events[0]?.businessId).toBe("17841467620649893");
+    expect(events[0]?.senderId).toBe("customer-9");
   });
 
   it("keeps an image only when the URL is on Meta's CDN", () => {
@@ -85,5 +107,47 @@ describe("parseInstagramWebhook", () => {
       { type: "image", url: "https://lookaside.fbsbx.com/ig.jpg" }
     ]);
     expect(events[0]?.text).toBe("[image]");
+    expect(events[0]?.businessId).toBe("");
+  });
+});
+
+describe("instagram account routing", () => {
+  const previous = {
+    INSTAGRAM_PAGE_ACCESS_TOKEN: process.env.INSTAGRAM_PAGE_ACCESS_TOKEN,
+    INSTAGRAM_IG_USER_ID: process.env.INSTAGRAM_IG_USER_ID,
+    INSTAGRAM_ACCOUNT_USERNAME: process.env.INSTAGRAM_ACCOUNT_USERNAME,
+    INSTAGRAM_SHAALA_WEBHOOK_IDS: process.env.INSTAGRAM_SHAALA_WEBHOOK_IDS,
+    INSTAGRAM_LIFE_ACCESS_TOKEN: process.env.INSTAGRAM_LIFE_ACCESS_TOKEN,
+    INSTAGRAM_LIFE_USER_ID: process.env.INSTAGRAM_LIFE_USER_ID,
+    INSTAGRAM_LIFE_USERNAME: process.env.INSTAGRAM_LIFE_USERNAME,
+    INSTAGRAM_LIFE_WEBHOOK_IDS: process.env.INSTAGRAM_LIFE_WEBHOOK_IDS
+  };
+
+  function restoreEnv(): void {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+
+  it("sends a reply with the account that received the message", () => {
+    process.env.INSTAGRAM_PAGE_ACCESS_TOKEN = "IGAAshaala";
+    process.env.INSTAGRAM_IG_USER_ID = "shaala-send";
+    process.env.INSTAGRAM_ACCOUNT_USERNAME = "sarveda.shaala";
+    process.env.INSTAGRAM_SHAALA_WEBHOOK_IDS = "shaala-hook";
+    process.env.INSTAGRAM_LIFE_ACCESS_TOKEN = "IGAAlife";
+    process.env.INSTAGRAM_LIFE_USER_ID = "life-send";
+    process.env.INSTAGRAM_LIFE_USERNAME = "sarveda_life";
+    process.env.INSTAGRAM_LIFE_WEBHOOK_IDS = "life-hook";
+
+    try {
+      expect(accountForBusinessId("life-hook")?.sendUserId).toBe("life-send");
+      expect(accountForBusinessId("shaala-hook")?.username).toBe("sarveda.shaala");
+      expect(accountForContextTitle("Instagram · @sarveda_life")?.token).toBe("IGAAlife");
+      expect(accountForContextTitle(null)?.username).toBe("sarveda.shaala");
+      expect(accountForContextTitle("Instagram · 999")).toBeUndefined();
+    } finally {
+      restoreEnv();
+    }
   });
 });
