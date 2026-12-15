@@ -179,11 +179,26 @@ export type WhatsAppTemplateHeader =
   | { type: "video"; link: string }
   | { type: "document"; link: string; filename?: string };
 
+export type WhatsAppTemplateExtras = {
+  /** Text-header variable. The approved template must define a text header. */
+  textHeader?: string;
+  /** Payload returned when each quick-reply button is tapped, in button order. */
+  quickReplyPayloads?: string[];
+};
+
 export function buildWhatsAppTemplateComponents(
   bodyParams: TemplateParams,
-  header?: WhatsAppTemplateHeader | null
+  header?: WhatsAppTemplateHeader | null,
+  extras?: WhatsAppTemplateExtras | null
 ): Array<Record<string, unknown>> {
   const components: Array<Record<string, unknown>> = [];
+  const textHeader = extras?.textHeader?.trim();
+  if (textHeader && !header) {
+    components.push({
+      type: "header",
+      parameters: [{ type: "text", text: sanitizeWhatsAppTemplateText(textHeader).slice(0, 60) }]
+    });
+  }
   if (header?.type === "image") {
     components.push({
       type: "header",
@@ -217,6 +232,16 @@ export function buildWhatsAppTemplateComponents(
       }))
     });
   }
+  (extras?.quickReplyPayloads ?? []).forEach((payload, index) => {
+    const clean = payload.replace(/[\r\n\t]/g, " ").trim().slice(0, 128);
+    if (!clean) return;
+    components.push({
+      type: "button",
+      sub_type: "quick_reply",
+      index: String(index),
+      parameters: [{ type: "payload", payload: clean }]
+    });
+  });
   return components;
 }
 
@@ -229,7 +254,8 @@ export async function sendWhatsAppNamedTemplate(
   templateName: string,
   bodyParams: TemplateParams = [],
   languageCode?: string,
-  header?: WhatsAppTemplateHeader | null
+  header?: WhatsAppTemplateHeader | null,
+  extras?: WhatsAppTemplateExtras | null
 ): Promise<string | null> {
   if (!isExotelConfigured()) {
     throw new Error("WhatsApp is not configured on the server (Exotel env missing).");
@@ -240,7 +266,7 @@ export async function sendWhatsAppNamedTemplate(
     process.env.EXOTEL_WHATSAPP_LANG?.trim() ||
     "en";
 
-  const components = buildWhatsAppTemplateComponents(bodyParams, header);
+  const components = buildWhatsAppTemplateComponents(bodyParams, header, extras);
 
   const payload = {
     whatsapp: {

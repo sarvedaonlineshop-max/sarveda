@@ -1,12 +1,14 @@
 import { prisma } from "../../config/db";
 import { logger } from "../../config/logger";
 import { presignGetObjectUrl, uploadPdf } from "../../config/s3";
-import { toWhatsAppE164 } from "../notifications/whatsapp";
+import { sendWhatsAppNamedTemplate, toWhatsAppE164 } from "../notifications/whatsapp";
 import { sendWhatsAppButtons, sendWhatsAppText } from "../whatsapp/whatsapp-interactive";
 import { buildPurchaseOrderPdf } from "./purchase-order-pdf";
 
 /** Temporary testing approver. Switch back to arjun@sarveda.com when testing is finished. */
 const APPROVER_EMAIL = "partha@sarveda.com";
+/** Utility template with Approve and Deny. Works before the approver has written in. */
+const PO_APPROVAL_TEMPLATE = "purchase_order_approval";
 const REQUESTER_EMAILS = new Set([
   "shiva@sarveda.com",
   "accounts@sarveda.com",
@@ -139,30 +141,50 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
   }
 
   const phone = await approverPhone();
-  const items = existing.lines.map((line) => `${line.itemName}\nQty ${line.quantity}`).join("\n\n");
-  const body = [existing.poNumber, items, "Ship to: Sarveda warehouse"].filter(Boolean).join("\n\n");
+  const itemLine =
+    existing.lines.map((line) => `${line.itemName} — Qty ${line.quantity}`).join(" | ") || "No items listed";
+  const sessionBody = [
+    existing.poNumber,
+    existing.lines.map((line) => `${line.itemName}\nQty ${line.quantity}`).join("\n\n"),
+    "Ship to: Sarveda warehouse"
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+  const buttons = [
+    { id: `po:approve:${id}`, title: "Approve" },
+    { id: `po:deny:${id}`, title: "Deny" }
+  ];
+  const templateName = process.env.WHATSAPP_PO_APPROVAL_TEMPLATE?.trim() || PO_APPROVAL_TEMPLATE;
+  const bodyParams = [existing.poNumber, itemLine, "Sarveda warehouse"];
 
   try {
-    if (!(await approverSessionOpen(phone))) {
-      throw new Error("WHATSAPP_WINDOW");
+    try {
+      await sendWhatsAppNamedTemplate(phone, templateName, bodyParams, undefined, null, {
+        textHeader: existing.vendor.name,
+        quickReplyPayloads: buttons.map((button) => button.id)
+      });
+    } catch (withPayload) {
+      logger.warn("purchase_order_approval_template_payload_failed", {
+        poNumber: existing.poNumber,
+        detail: (withPayload instanceof Error ? withPayload.message : String(withPayload)).slice(0, 300)
+      });
+      await sendWhatsAppNamedTemplate(phone, templateName, bodyParams, undefined, null, {
+        textHeader: existing.vendor.name
+      });
     }
-    await sendWhatsAppButtons(
-      phone,
-      {
-        header: existing.vendor.name,
-        body
-      },
-      [
-        { id: `po:approve:${id}`, title: "Approve" },
-        { id: `po:deny:${id}`, title: "Deny" }
-      ]
-    );
   } catch (err) {
-    const detail = err instanceof Error ? err.message : String(err);
-    logger.warn("purchase_order_approval_whatsapp_failed", { poNumber: existing.poNumber, detail: detail.slice(0, 300) });
-    throw new Error(
-      "Approve and Deny buttons need a recent WhatsApp reply. Send any message to the Sarveda chat, then press Request approval again."
-    );
+    if (await approverSessionOpen(phone)) {
+      await sendWhatsAppButtons(phone, { header: existing.vendor.name, body: sessionBody }, buttons);
+    } else {
+      const detail = err instanceof Error ? err.message : String(err);
+      logger.warn("purchase_order_approval_whatsapp_failed", {
+        poNumber: existing.poNumber,
+        detail: detail.slice(0, 300)
+      });
+      throw new Error(
+        "The Approve and Deny message is still waiting for WhatsApp to approve the template. Press Request approval again in a few minutes."
+      );
+    }
   }
 
   await prisma.purchaseOrder.update({
