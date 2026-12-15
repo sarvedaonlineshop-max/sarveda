@@ -27,6 +27,11 @@ export function instagramConfig() {
   };
 }
 
+function instagramAccountLabel(): string | undefined {
+  const name = process.env.INSTAGRAM_ACCOUNT_USERNAME?.trim().replace(/^@/, "");
+  return name ? `Instagram · @${name}` : undefined;
+}
+
 export function isInstagramMessagingConfigured(): boolean {
   const cfg = instagramConfig();
   return Boolean(cfg.appSecret && cfg.pageAccessToken && cfg.igUserId && cfg.verifyToken);
@@ -37,7 +42,10 @@ function syntheticIgEmail(igUserId: string): string {
 }
 
 function graphBase(): string {
-  return `https://graph.facebook.com/${instagramConfig().graphVersion}`;
+  // Instagram Login tokens (IGAA...) talk to graph.instagram.com. Page tokens stay on Facebook.
+  const token = instagramConfig().pageAccessToken;
+  const host = token.startsWith("IG") ? "graph.instagram.com" : "graph.facebook.com";
+  return `https://${host}/${instagramConfig().graphVersion}`;
 }
 
 async function fetchInstagramProfile(igsid: string): Promise<string | null> {
@@ -171,6 +179,7 @@ export async function storeInstagramInbound(msg: InstagramInbound): Promise<void
         customerName: displayName,
         customerEmail: email,
         igUserId: msg.senderId,
+        contextTitle: instagramAccountLabel(),
         unreadByAdmin: true,
         lastMessageAt: now,
         lastCustomerMessageAt: now
