@@ -384,6 +384,38 @@ export function fetchAdminReportAnalytics() {
   return adminFetch<AdminReportsAnalytics>(`/api/admin/reports/analytics`);
 }
 
+export type ReportAgent = { id: string; name: string | null; email: string };
+
+export function fetchReportAgents() {
+  return adminFetch<{ agents: ReportAgent[] }>("/api/admin/reports/agents");
+}
+
+export async function downloadAgentPerformanceExcel(agentId: string, from: string, to: string) {
+  const q = new URLSearchParams({ agentId, from, to });
+  const url = `${getApiBase()}/api/admin/reports/agent-performance?${q.toString()}`;
+  const res = await fetch(url, { credentials: "include" });
+  if (!res.ok) {
+    let msg = `Export failed (${res.status})`;
+    try {
+      const body = (await res.json()) as { error?: string };
+      if (body.error) msg = body.error;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(msg);
+  }
+  const blob = await res.blob();
+  const cd = res.headers.get("Content-Disposition") ?? "";
+  const match = /filename="([^"]+)"/i.exec(cd);
+  const filename = match?.[1] ?? "sarveda-agent-performance.xlsx";
+  const href = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = href;
+  a.download = filename;
+  a.click();
+  URL.revokeObjectURL(href);
+}
+
 export type AdminSessionRow = {
   id: string;
   loginAt: string;

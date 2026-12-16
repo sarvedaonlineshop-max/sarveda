@@ -40,6 +40,7 @@ import {
 } from "./modules/instagram/instagram.webhook";
 import { whatsappFlowEndpointHandler } from "./modules/whatsapp/whatsapp-flow.endpoint";
 import { adminRoutes } from "./modules/admin";
+import { purchaseOrderSalesFlowHandler } from "./modules/purchases/purchase-order-sales.handlers";
 import { productsRoutes } from "./modules/products/products.routes";
 import { merchantRoutes } from "./modules/merchant/merchant.routes";
 import { legacyUploadsRoutes } from "./modules/media/legacy-uploads.routes";
@@ -343,6 +344,15 @@ app.use("/api/reviews", reviewsRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/admin", adminRoutes);
+const purchaseSalesLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false
+});
+app.get("/api/purchases/sales-flow/:id", purchaseSalesLimiter, (req, res, next) => {
+  void purchaseOrderSalesFlowHandler(req, res, next);
+});
 app.use("/api/zoho", zohoRouter);
 
 app.use((_req: Request, _res: Response, next: NextFunction) => {

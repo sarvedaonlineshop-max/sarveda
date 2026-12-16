@@ -3,6 +3,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { validateBody } from "../../middleware/validate";
 import { isPurchasesModuleEnabled, PURCHASES_MODULE_DISABLED_MESSAGE } from "./purchases-flag";
 import * as h from "./purchases.handlers";
+import { purchaseOrderSalesLinkHandler } from "./purchase-order-sales.handlers";
 import {
   createBillSchema,
   createExpenseSchema,
@@ -40,6 +41,7 @@ router.get("/purchase-orders/:id", h.getPurchaseOrder);
 router.post("/purchase-orders", validateBody(createPoSchema), h.createPurchaseOrder);
 router.patch("/purchase-orders/:id", validateBody(updatePoSchema), h.updatePurchaseOrder);
 router.post("/purchase-orders/:id/request-approval", h.requestPurchaseOrderApprovalHandler);
+router.get("/purchase-orders/:id/sales-link", purchaseOrderSalesLinkHandler);
 router.post("/purchase-orders/:id/share", h.sharePurchaseOrderHandler);
 router.get("/purchase-orders/:id/pdf", h.downloadPurchaseOrderPdf);
 router.post("/purchase-orders/:id/receive", validateBody(receivePoSchema), h.receivePurchaseOrderHandler);

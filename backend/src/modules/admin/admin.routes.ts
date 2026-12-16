@@ -14,6 +14,7 @@ import * as legacyOrders from "./legacy-orders.handlers";
 import * as activity from "./activity.handlers";
 import * as enrollments from "./enrollments.handlers";
 import * as reports from "./reports.handlers";
+import * as agentPerformance from "./agent-performance.handlers";
 import {
   orderAddressPatchSchema,
   orderItemWarehousesSchema,
@@ -109,6 +110,8 @@ router.get("/servers/detail", (req, res, next) => {
 router.get("/analytics/woo-products", admin.wooProductAnalytics);
 router.get("/reports/export", reports.exportAdminReport);
 router.get("/reports/analytics", reports.adminReportAnalytics);
+router.get("/reports/agents", agentPerformance.listReportAgents);
+router.get("/reports/agent-performance", agentPerformance.exportAgentPerformance);
 router.get("/me/sessions", reports.adminMeSessions);
 router.get("/notifications", admin.adminNotifications);
 router.get("/notification-preferences", admin.getAdminNotificationPreferences);

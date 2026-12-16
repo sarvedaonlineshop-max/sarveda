@@ -742,8 +742,7 @@ export function MarketplaceOpsWorkspace({ mode = "live" }: { mode?: "live" | "le
     try {
       const result = await syncEtsyMarketplaceAll({ monthsBack: 24, maxPagesPerMonth: 10 });
       setNotice(
-        result.message ||
-          "Etsy sync started in the background (month by month). Refresh Listings/Orders/Returns in a few minutes."
+        `${result.message || "Etsy sync started in the background (month by month). Refresh Listings/Orders/Returns in a few minutes."} Each Etsy buyer is also added to CRM leads.`
       );
       if (activeChannel) {
         await Promise.all([loadListings(activeChannel), loadOrders(activeChannel), loadReturns(activeChannel)]);

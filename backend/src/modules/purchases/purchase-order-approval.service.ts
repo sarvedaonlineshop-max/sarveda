@@ -4,6 +4,7 @@ import { presignGetObjectUrl, uploadPdf } from "../../config/s3";
 import { sendWhatsAppNamedTemplate, toWhatsAppE164 } from "../notifications/whatsapp";
 import { sendWhatsAppButtons, sendWhatsAppText } from "../whatsapp/whatsapp-interactive";
 import { buildPurchaseOrderPdf } from "./purchase-order-pdf";
+import { purchaseOrderSalesUrl } from "./purchase-order-sales.logic";
 
 /** Temporary testing approver. Switch back to arjun@sarveda.com when testing is finished. */
 const APPROVER_EMAIL = "partha@sarveda.com";
@@ -141,11 +142,13 @@ export async function requestPurchaseOrderApproval(id: string, requesterEmail: s
   }
 
   const phone = await approverPhone();
+  const salesUrl = purchaseOrderSalesUrl(existing.id);
   const itemLine =
-    existing.lines.map((line) => `${line.itemName} — Qty ${line.quantity}`).join(" | ") || "No items listed";
+    `${existing.lines.map((line) => `${line.itemName} — Qty ${line.quantity}`).join(" | ") || "No items listed"} | Sales ${salesUrl}`;
   const sessionBody = [
     existing.poNumber,
     existing.lines.map((line) => `${line.itemName}\nQty ${line.quantity}`).join("\n\n"),
+    `Sales flow:\n${salesUrl}`,
     "Ship to: Sarveda warehouse"
   ]
     .filter(Boolean)

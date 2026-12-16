@@ -2,6 +2,7 @@ import { MarketplaceOrderStatus, MarketplaceReturnStatus, Prisma } from "@prisma
 
 import { etsyEnv, isEtsyConfigured } from "../../../config/etsy";
 import { prisma } from "../../../config/db";
+import { recordEtsyOrderInCrmSafely } from "../../crm/etsy-lead";
 import { logger } from "../../../config/logger";
 import {
   buildMonthWindows,
@@ -396,6 +397,25 @@ async function syncMonthWindow(channelId: string, window: MonthWindow, maxPages:
       if (orderResult.action === "created") ordersCreated += 1;
       else ordersUpdated += 1;
       unresolvedItems += orderResult.unresolvedItems;
+      if (receipt.receipt_id) {
+        const totalPaise = amountToPaise(receipt.grandtotal);
+        const titles = (receipt.transactions ?? [])
+          .map((txn) => txn.title?.trim())
+          .filter(Boolean)
+          .join(", ");
+        await recordEtsyOrderInCrmSafely({
+          receiptId: String(receipt.receipt_id),
+          buyerName: receipt.name?.trim() || null,
+          buyerEmail: receipt.buyer_email?.trim() || null,
+          city: receipt.city?.trim() || null,
+          state: receipt.state?.trim() || null,
+          country: receipt.country_iso?.trim() || null,
+          paid: receipt.is_paid ?? null,
+          status: receipt.status?.trim() || null,
+          itemSummary: titles,
+          totalLabel: totalPaise == null ? null : (totalPaise / 100).toFixed(2)
+        });
+      }
 
       const returnResult = await upsertReceiptReturns(channelId, receipt);
       returnsCreated += returnResult.created;

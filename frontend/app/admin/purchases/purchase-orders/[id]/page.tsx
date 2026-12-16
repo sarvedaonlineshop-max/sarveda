@@ -8,6 +8,7 @@ import {
   canRequestPurchaseApproval,
   downloadPurchaseOrderPdf,
   fetchPurchaseOrder,
+  fetchPurchaseOrderSalesLink,
   receivePurchaseOrder,
   requestPurchaseOrderApproval,
   sharePurchaseOrderOnWhatsApp,
@@ -69,6 +70,19 @@ export default function PurchaseOrderDetailPage() {
     const timer = window.setInterval(() => void load(), 4000);
     return () => window.clearInterval(timer);
   }, [po?.approvalStatus, load]);
+
+  async function openSalesFlow() {
+    setBusy(true);
+    setErr(null);
+    try {
+      const link = await fetchPurchaseOrderSalesLink(id);
+      window.open(link.url, "_blank", "noopener,noreferrer");
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : "Could not open the sales flow");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function requestApproval() {
     setBusy(true);
@@ -164,6 +178,11 @@ export default function PurchaseOrderDetailPage() {
             <Link href={`/admin/purchases/purchase-orders/${po.id}/edit`} className={accountingButtonClass("secondary", true)}>
               Edit
             </Link>
+          ) : null}
+          {!dropship ? (
+            <button type="button" disabled={busy} onClick={() => void openSalesFlow()} className={accountingButtonClass("secondary", true)}>
+              Sales flow
+            </button>
           ) : null}
           {canAct && !locked && !dropship ? (
             <button type="button" disabled={busy} onClick={() => void requestApproval()} className={accountingButtonClass("primary", true)}>

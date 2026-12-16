@@ -212,7 +212,8 @@ export async function middleware(request: NextRequest) {
   if (
     isMaintenanceModeEnabled() &&
     pathname !== "/login" &&
-    !pathname.startsWith("/login/")
+    !pathname.startsWith("/login/") &&
+    !pathname.startsWith("/po-sales/")
   ) {
     if (!hasMaintenanceBypass(request)) {
       return maintenanceHtmlResponse();

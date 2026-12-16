@@ -1,10 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
 
-import type { AdminReportPeriod, AdminReportType } from "@/lib/admin-api";
-import { downloadAdminReportExcel } from "@/lib/admin-api";
+import type { AdminReportPeriod, AdminReportType, ReportAgent } from "@/lib/admin-api";
+import { downloadAdminReportExcel, downloadAgentPerformanceExcel, fetchReportAgents } from "@/lib/admin-api";
 import { useAdminUser, useIsSuperAdmin } from "@/components/admin/AdminUserContext";
 import { isAdsReportAdmin } from "@/lib/staff-menu-access";
 import { useAdminPageHeader } from "@/components/admin/useAdminPageHeader";
@@ -117,8 +117,27 @@ export default function AdminReportsPage() {
   const [period, setPeriod] = useState<AdminReportPeriod>("monthly");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
-  const [busy, setBusy] = useState<AdminReportType | null>(null);
+  const [busy, setBusy] = useState<AdminReportType | "agent" | null>(null);
   const [downloadErr, setDownloadErr] = useState<string | null>(null);
+  const [agents, setAgents] = useState<ReportAgent[]>([]);
+  const [agentId, setAgentId] = useState("");
+  const [agentFrom, setAgentFrom] = useState("");
+  const [agentTo, setAgentTo] = useState("");
+  const [agentErr, setAgentErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (adsOnly) return;
+    const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
+    const [year, month] = today.split("-");
+    setAgentFrom(`${year}-${month}-01`);
+    setAgentTo(today);
+    void fetchReportAgents()
+      .then((data) => {
+        setAgents(data.agents);
+        setAgentId((current) => current || data.agents[0]?.id || "");
+      })
+      .catch(() => setAgentErr("Could not load the admin list"));
+  }, [adsOnly]);
 
   async function onDownload(type: AdminReportType) {
     if (type === "customers" && !isSuper) {
@@ -143,6 +162,30 @@ export default function AdminReportsPage() {
       );
     } catch (e) {
       setDownloadErr(e instanceof Error ? e.message : "Download failed");
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function onAgentDownload() {
+    if (!agentId) {
+      setAgentErr("Choose an admin");
+      return;
+    }
+    if (!agentFrom || !agentTo) {
+      setAgentErr("Choose a start and end date");
+      return;
+    }
+    if (agentFrom > agentTo) {
+      setAgentErr("End date must be on or after the start date");
+      return;
+    }
+    setAgentErr(null);
+    setBusy("agent");
+    try {
+      await downloadAgentPerformanceExcel(agentId, agentFrom, agentTo);
+    } catch (e) {
+      setAgentErr(e instanceof Error ? e.message : "Download failed");
     } finally {
       setBusy(null);
     }
@@ -415,6 +458,92 @@ export default function AdminReportsPage() {
           })}
         </div>
       </div>
+
+      {adsOnly ? null : (
+        <div style={card}>
+          <h2
+            style={{
+              fontSize: "16px",
+              fontWeight: 800,
+              color: "#1c352a",
+              borderLeft: "3px solid #b98a3e",
+              paddingLeft: "10px"
+            }}
+          >
+            Sales admin performance
+          </h2>
+          <p style={{ fontSize: "12px", color: "#8a7060", marginTop: "8px", lineHeight: 1.55, maxWidth: "640px" }}>
+            Sales this admin attended, the value of each successful order, and a 2% incentive. Pending, cancelled,
+            and refunded orders are left out. A sale counts when the admin owns the customer chat or the CRM deal.
+          </p>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: "12px", alignItems: "end", marginTop: "16px" }}>
+            <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: 700, color: "#4a453c" }}>
+              Admin
+              <select
+                value={agentId}
+                onChange={(e) => setAgentId(e.target.value)}
+                style={{
+                  border: "1px solid #e0d8ce",
+                  borderRadius: "8px",
+                  padding: "8px 10px",
+                  fontSize: "13px",
+                  color: "#1c352a",
+                  background: "#fff",
+                  minWidth: "220px"
+                }}
+              >
+                {agents.length === 0 ? <option value="">No admins</option> : null}
+                {agents.map((agent) => (
+                  <option key={agent.id} value={agent.id}>
+                    {agent.name?.trim() || agent.email} ({agent.email})
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: 700, color: "#4a453c" }}>
+              From
+              <input
+                type="date"
+                value={agentFrom}
+                onChange={(e) => setAgentFrom(e.target.value)}
+                style={{ border: "1px solid #e0d8ce", borderRadius: "8px", padding: "8px 10px", fontSize: "13px", color: "#1c352a" }}
+              />
+            </label>
+            <label style={{ display: "flex", flexDirection: "column", gap: "4px", fontSize: "12px", fontWeight: 700, color: "#4a453c" }}>
+              To
+              <input
+                type="date"
+                value={agentTo}
+                onChange={(e) => setAgentTo(e.target.value)}
+                style={{ border: "1px solid #e0d8ce", borderRadius: "8px", padding: "8px 10px", fontSize: "13px", color: "#1c352a" }}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={busy !== null}
+              onClick={() => void onAgentDownload()}
+              style={{
+                height: "36px",
+                padding: "0 14px",
+                borderRadius: "8px",
+                border: "none",
+                background: busy === "agent" ? "#4a7c59" : "linear-gradient(135deg, #1c352a, #2d5040)",
+                color: "#fffbf5",
+                fontSize: "12px",
+                fontWeight: 600,
+                cursor: busy !== null ? "wait" : "pointer"
+              }}
+            >
+              {busy === "agent" ? "Preparing..." : "Download .xlsx"}
+            </button>
+          </div>
+          {agentErr ? (
+            <p style={{ color: "#dc2626", fontSize: "13px", marginTop: "12px" }} role="alert">
+              {agentErr}
+            </p>
+          ) : null}
+        </div>
+      )}
     </div>
   );
 }

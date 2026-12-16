@@ -226,6 +226,10 @@ export async function sharePurchaseOrderOnWhatsApp(id: string) {
   window.open(data.whatsappUrl, "_blank", "noopener,noreferrer");
 }
 
+export async function fetchPurchaseOrderSalesLink(id: string) {
+  return purchasesFetch<{ url: string; poNumber: string }>(`/api/admin/purchases/purchase-orders/${id}/sales-link`);
+}
+
 export async function requestPurchaseOrderApproval(id: string) {
   return purchasesFetch<{ item: PurchaseOrderRow }>(`/api/admin/purchases/purchase-orders/${id}/request-approval`, {
     method: "POST"
