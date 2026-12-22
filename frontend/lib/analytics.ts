@@ -86,8 +86,9 @@ function pushDataLayer(
 }
 
 /**
- * Order-confirmed often finishes before Next.js injects the Meta snippet.
- * Queue until fbq exists (the official stub also queues until fbevents.js loads).
+ * Order-confirmed can finish before the Meta stub is installed.
+ * Wait past the 15s marketing-tag fallback so a valued Purchase is not dropped.
+ * The stub itself queues the call until fbevents.js loads.
  */
 function whenFbqReady(run: (fbq: NonNullable<Window["fbq"]>) => void): void {
   safe(() => {
@@ -97,7 +98,7 @@ function whenFbqReady(run: (fbq: NonNullable<Window["fbq"]>) => void): void {
         run(window.fbq);
         return;
       }
-      if (Date.now() - started > 8000) return;
+      if (Date.now() - started > 20000) return;
       window.setTimeout(tryRun, 50);
     };
     tryRun();

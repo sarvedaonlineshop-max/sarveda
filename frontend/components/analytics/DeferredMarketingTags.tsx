@@ -1,12 +1,27 @@
 "use client";
 
-import { useEffect } from "react";
+import { usePathname } from "next/navigation";
+import { useEffect, useLayoutEffect } from "react";
+
+const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffect : useEffect;
 
 type Props = {
   gtmId?: string;
   metaPixelId?: string;
   ga4Id?: string;
   googleAdsId?: string;
+};
+
+type MetaWindow = Window & {
+  fbq?: ((...args: unknown[]) => void) & {
+    callMethod?: (...args: unknown[]) => void;
+    queue?: unknown[];
+    push?: unknown;
+    loaded?: boolean;
+    version?: string;
+  };
+  _fbq?: unknown;
+  __sarvedaMetaPixelId?: string;
 };
 
 function injectScript(src: string, id: string) {
@@ -37,16 +52,31 @@ j=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=
   );
 }
 
-function bootMeta(pixelId: string) {
+/** Official Meta stub only. Calls queue until fbevents.js loads. */
+function installMetaStub() {
+  const w = window as MetaWindow;
+  if (typeof w.fbq === "function") return;
   injectInline(
-    "sarveda-meta-boot",
-    `!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?
-n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;
-n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;
-t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script',
-'https://connect.facebook.net/en_US/fbevents.js');
-fbq('init','${pixelId}');fbq('track','PageView');`
+    "sarveda-meta-stub",
+    "!function(f,n){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[]}(window);"
   );
+}
+
+/**
+ * Init must run before Purchase is queued. Safe to call before fbevents.js loads;
+ * the stub holds init, PageView, and later track calls.
+ */
+function initMetaPixel(pixelId: string) {
+  installMetaStub();
+  const w = window as MetaWindow;
+  if (w.__sarvedaMetaPixelId === pixelId) return;
+  w.__sarvedaMetaPixelId = pixelId;
+  w.fbq?.("init", pixelId);
+  w.fbq?.("track", "PageView");
+}
+
+function loadMetaScript() {
+  injectScript("https://connect.facebook.net/en_US/fbevents.js", "sarveda-meta-pixel");
 }
 
 function bootGa(ga4Id: string, googleAdsId?: string) {
@@ -59,11 +89,26 @@ ${googleAdsId ? `gtag('config','${googleAdsId}');` : ""}`
   );
 }
 
+function isPurchasePage(pathname: string | null): boolean {
+  return Boolean(pathname?.startsWith("/order/confirmed"));
+}
+
 /**
- * Load marketing tags after first interaction (or a late fallback) so lab LCP/TBT
- * is not owned by GTM/Meta. fbq still queues calls for Purchase.
+ * Meta stub + init run immediately so Purchase can queue with value.
+ * fbevents.js stays deferred until interaction, except on the thank-you page
+ * where the valued Purchase must leave before the shopper closes the tab.
+ * GTM / GA still wait for interaction or the late fallback so lab LCP stays clean.
  */
 export function DeferredMarketingTags({ gtmId, metaPixelId, ga4Id, googleAdsId }: Props) {
+  const pathname = usePathname();
+  const purchasePage = isPurchasePage(pathname);
+
+  useIsomorphicLayoutEffect(() => {
+    if (!metaPixelId) return;
+    initMetaPixel(metaPixelId);
+    if (purchasePage) loadMetaScript();
+  }, [metaPixelId, purchasePage]);
+
   useEffect(() => {
     let cancelled = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -74,7 +119,10 @@ export function DeferredMarketingTags({ gtmId, metaPixelId, ga4Id, googleAdsId }
       booted = true;
       cleanup();
       if (gtmId) bootGtm(gtmId);
-      if (metaPixelId) bootMeta(metaPixelId);
+      if (metaPixelId) {
+        initMetaPixel(metaPixelId);
+        loadMetaScript();
+      }
       if (ga4Id) bootGa(ga4Id, googleAdsId);
       else if (googleAdsId) bootGa(googleAdsId);
     };
@@ -89,6 +137,14 @@ export function DeferredMarketingTags({ gtmId, metaPixelId, ga4Id, googleAdsId }
       if (timer) clearTimeout(timer);
     };
 
+    if (purchasePage) {
+      run();
+      return () => {
+        cancelled = true;
+        cleanup();
+      };
+    }
+
     window.addEventListener("scroll", onInteract, { once: true, passive: true });
     window.addEventListener("pointerdown", onInteract, { once: true });
     window.addEventListener("keydown", onInteract, { once: true });
@@ -100,7 +156,7 @@ export function DeferredMarketingTags({ gtmId, metaPixelId, ga4Id, googleAdsId }
       cancelled = true;
       cleanup();
     };
-  }, [gtmId, metaPixelId, ga4Id, googleAdsId]);
+  }, [gtmId, metaPixelId, ga4Id, googleAdsId, purchasePage]);
 
   return null;
 }
