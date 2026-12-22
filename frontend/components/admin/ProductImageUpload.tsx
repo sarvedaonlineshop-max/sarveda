@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 
-import { uploadAdminMedia } from "@/lib/admin-api";
+import { adminImageFiles, uploadAdminImageFile } from "@/lib/admin-image-upload";
 
 type Props = {
   url: string;
@@ -40,21 +40,9 @@ export function ProductImageUpload({
     setUploading(true);
     setUploadErr(null);
     try {
-      const dataUrl = await new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result ?? ""));
-        reader.onerror = () => reject(new Error("Could not read file"));
-        reader.readAsDataURL(file);
-      });
-      const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1]! : dataUrl;
-      const { url: uploaded } = await uploadAdminMedia({
-        filename: file.name,
-        contentType: file.type || "image/jpeg",
-        base64,
-        folder: "products"
-      });
-      onUrlChange(uploaded);
-      if (!altText.trim()) onAltChange(file.name.replace(/\.[^.]+$/, "").replace(/[-_]/g, " "));
+      const uploaded = await uploadAdminImageFile(file);
+      onUrlChange(uploaded.url);
+      if (!altText.trim()) onAltChange(uploaded.altText);
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Upload failed";
       setUploadErr(
@@ -84,26 +72,33 @@ export function ProductImageUpload({
             }
           : undefined
       }
-      onDragOver={
-        canDrag
-          ? (e) => {
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              setDragOver(true);
-            }
-          : undefined
-      }
-      onDragLeave={canDrag ? () => setDragOver(false) : undefined}
-      onDrop={
-        canDrag
-          ? (e) => {
-              e.preventDefault();
-              setDragOver(false);
-              const from = Number(e.dataTransfer.getData("text/plain"));
-              if (Number.isFinite(from) && from !== index) onReorder!(from, index!);
-            }
-          : undefined
-      }
+      onDragLeave={() => setDragOver(false)}
+      onDragOver={(e) => {
+        if (e.dataTransfer.types.includes("Files")) {
+          e.preventDefault();
+          e.dataTransfer.dropEffect = "copy";
+          setDragOver(true);
+          return;
+        }
+        if (!canDrag) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "move";
+        setDragOver(true);
+      }}
+      onDrop={(e) => {
+        const dropped = adminImageFiles(e.dataTransfer.files);
+        if (dropped[0]) {
+          e.preventDefault();
+          setDragOver(false);
+          void onFile(dropped[0]);
+          return;
+        }
+        if (!canDrag) return;
+        e.preventDefault();
+        setDragOver(false);
+        const from = Number(e.dataTransfer.getData("text/plain"));
+        if (Number.isFinite(from) && from !== index) onReorder!(from, index!);
+      }}
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">

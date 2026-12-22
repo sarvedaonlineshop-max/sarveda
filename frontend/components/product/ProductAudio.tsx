@@ -8,6 +8,8 @@ type Props = {
   audioUrl: string;
   /** Product name used in the storefront audio label. */
   productName?: string;
+  /** Selected variant, shown above the player so the sample matches the choice. */
+  variantName?: string;
   /** Shown only on non-storefront variant (legacy layout). */
   title?: string;
   variant?: "default" | "storefront";
@@ -21,7 +23,7 @@ function hearThisLabel(productName?: string): string {
   return clipped || name.slice(0, 40);
 }
 
-export function ProductAudio({ audioUrl, productName, title, variant = "default" }: Props) {
+export function ProductAudio({ audioUrl, productName, variantName, title, variant = "default" }: Props) {
   const src = resolveMediaUrl(audioUrl) ?? audioUrl;
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const [playing, setPlaying] = useState(false);
@@ -101,6 +103,9 @@ export function ProductAudio({ audioUrl, productName, title, variant = "default"
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-brand-gold">
           {hearThisLabel(productName)}
         </p>
+        {variantName?.trim() ? (
+          <p className="mt-1 text-sm font-medium text-brand-cream">{variantName.trim()}</p>
+        ) : null}
         <div className="mt-4 flex items-center gap-4">
           <button
             type="button"

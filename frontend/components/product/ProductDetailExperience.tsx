@@ -155,6 +155,11 @@ export function ProductDetailExperience({ product, pairWithItems }: Props) {
   }, [variant, sortedImages]);
 
   const audioUrl = resolveMediaUrl(resolveVariantAudioUrl(variant, product));
+  const audioVariantName =
+    variant?.attributeValues
+      ?.map((row) => row.attributeValue?.value?.trim())
+      .filter(Boolean)
+      .join(" · ") || "";
 
   const inRate = variant?.shippingRates?.find((r) => r.country === "IN");
   const shippingDays = inRate?.estimatedDays?.trim() || "4 - 7 Days";
@@ -256,6 +261,7 @@ export function ProductDetailExperience({ product, pairWithItems }: Props) {
                   key={audioUrl}
                   audioUrl={audioUrl}
                   productName={product.name}
+                  variantName={audioVariantName}
                   variant="storefront"
                 />
               </div>

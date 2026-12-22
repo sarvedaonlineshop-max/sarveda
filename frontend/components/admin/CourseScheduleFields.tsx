@@ -36,8 +36,8 @@ export function CourseScheduleFields({ rows, onChange }: Props) {
   return (
     <div className="space-y-4">
       <p className="text-xs text-stone-500 dark:text-stone-400">
-        Optional intake rows (mode, venue, timings). Shown on the course page schedule table when
-        filled.
+        Each row is a separate batch. The same course can have several dates and locations, and
+        shoppers enroll from the matching row.
       </p>
       {rows.map((row, index) => (
         <div

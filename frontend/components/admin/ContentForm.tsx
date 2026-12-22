@@ -541,12 +541,10 @@ export function ContentForm({ type, itemId }: Props) {
               </Field>
             ) : null}
 
-            {values.layoutTemplate === "STANDARD" ||
-            values.layoutTemplate === "CUSTOM" ||
-            values.layoutTemplate === "OFFERING" ? (
-              <Field label="Schedule / intake rows">
+            {isCourse ? (
+              <Field label="Dates, locations, and enrolment batches">
                 <p className="mb-2 text-xs text-stone-500 dark:text-stone-400">
-                  Optional batch dates when not using session or module dates.
+                  Add one row for each date and location. The course page shows these rows, and each row has its own Enroll Now button.
                 </p>
                 <CourseScheduleFields
                   rows={values.courseSchedule}

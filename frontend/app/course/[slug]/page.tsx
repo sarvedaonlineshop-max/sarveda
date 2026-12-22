@@ -7,6 +7,8 @@ import { CourseAboutTeachers } from "@/components/content/CourseAboutTeachers";
 import { CourseCurriculumList } from "@/components/content/CourseCurriculumList";
 import { CourseFaqList } from "@/components/content/CourseFaqList";
 import { CourseSessionsList } from "@/components/content/CourseSessionsList";
+import { CourseBatchSchedule } from "@/components/course/CourseBatchSchedule";
+import { courseBatchOpen } from "@/lib/course-batch";
 import { CourseEnrollActions } from "@/components/course/CourseEnrollActions";
 import { CourseOfferingPage } from "@/components/course/CourseOfferingPage";
 import { CourseZonePrice } from "@/components/course/CourseZonePrice";
@@ -111,17 +113,11 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
     layout === "STANDARD" ||
     (layout === "SESSIONS" && sessionRows.length === 0) ||
     (layout === "CURRICULUM" && curriculumModules.length === 0);
-  const showScheduleTable =
-    scheduleRows.length > 0 &&
-    !(layout === "SESSIONS" && sessionRows.length > 0) &&
-    !(
-      layout === "CURRICULUM" &&
-      curriculumModules.length > 0 &&
-      curriculumModules.some((m) => m.startDate || m.endDate)
-    );
+  const showScheduleTable = scheduleRows.length > 0;
 
   const teachersSection = <CourseAboutTeachers teachers={teacherProfiles} />;
   const registrationOpen = isCourseUpcoming(course);
+  const batchRequired = registrationOpen && scheduleRows.some((row) => courseBatchOpen(row));
 
   const venueLabel = extra.venue?.trim() || "";
   const venueHref = extra.venueUrl?.trim() || "";
@@ -313,40 +309,13 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
               <CourseCurriculumList modules={curriculumModules} />
             ) : null}
 
-            {showScheduleTable && (
-              <section style={{ marginBottom:"40px" }}>
-                <h2 className="font-serif" style={{ color:"var(--brand-forest)", fontSize:"1.5rem", fontWeight:700, marginBottom:"20px" }}>
-                  Schedule
-                </h2>
-                <div style={{ overflowX:"auto", border:"1px solid var(--brand-cream-dark)" }}>
-                  <table style={{ width:"100%", borderCollapse:"collapse", fontSize:"14px", background:"var(--brand-ivory)" }}>
-                    <thead>
-                      <tr style={{ background:"var(--brand-forest)", color:"#fffbf5", textAlign:"left" }}>
-                        {["Dates", "Mode", "Location", "Timings", "Duration"].map((h) => (
-                          <th key={h} style={{ padding:"12px 14px", fontSize:"11px", fontWeight:700, letterSpacing:"0.1em", textTransform:"uppercase" }}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {scheduleRows.map((row, i) => {
-                        const rs = prettyDate(row.startDate);
-                        const re = prettyDate(row.endDate);
-                        const dates = rs && re && rs !== re ? `${rs} – ${re}` : rs ?? re ?? "—";
-                        return (
-                          <tr key={i} style={{ borderTop:"1px solid var(--brand-cream-dark)" }}>
-                            <td style={{ padding:"12px 14px", color:"var(--brand-ink)" }}>{dates}</td>
-                            <td style={{ padding:"12px 14px", color:"var(--brand-muted)" }}>{row.mode || "—"}</td>
-                            <td style={{ padding:"12px 14px", color:"var(--brand-muted)" }}>{row.location || "—"}</td>
-                            <td style={{ padding:"12px 14px", color:"var(--brand-muted)" }}>{row.timings || "—"}</td>
-                            <td style={{ padding:"12px 14px", color:"var(--brand-muted)" }}>{row.duration || "—"}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </section>
-            )}
+            {showScheduleTable ? (
+              <CourseBatchSchedule
+                slug={course.slug}
+                rows={scheduleRows}
+                registrationOpen={registrationOpen}
+              />
+            ) : null}
 
             {/* Description — hidden for SESSIONS when structured sessions exist (no duplicate) */}
             {layout !== "CUSTOM" && showMainDescription && course.description && (
@@ -386,7 +355,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
 
           {/* Sidebar — sticky through sessions + teacher bios on desktop */}
           <aside className="min-w-0 lg:sticky lg:top-24 lg:z-20">
-            <div style={{ border:"1px solid var(--brand-cream-dark)", background:"var(--brand-ivory)", boxShadow:"0 4px 18px rgba(44,36,32,0.08)" }}>
+            <div id="course-enroll" style={{ border:"1px solid var(--brand-cream-dark)", background:"var(--brand-ivory)", boxShadow:"0 4px 18px rgba(44,36,32,0.08)" }}>
               {course.priceInPaise > 0 || course.isFree ? (
                 <CourseZonePrice
                   appearance="hero"
@@ -400,6 +369,7 @@ export default async function CourseDetailPage({ params, searchParams }: Props) 
                   item={course}
                   pathPrefix="course"
                   registrationClosed={!registrationOpen}
+                  batchRequired={batchRequired}
                   embedded
                 />
                 <Link href="/courses" style={{ display:"block", textAlign:"center", marginTop:"14px", color:"var(--brand-muted)", fontSize:"13px" }}>

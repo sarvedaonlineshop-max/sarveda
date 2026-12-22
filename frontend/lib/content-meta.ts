@@ -133,14 +133,22 @@ export function parseCourseExtra(extra: CourseListItem["extra"]): CourseExtra {
 }
 
 const ISO_DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
+const COMPACT_DATE = /^(\d{4})(\d{2})(\d{2})$/;
+
+function calendarDateParts(raw: string): { y: string; mo: string; d: string } | null {
+  const iso = ISO_DATE_ONLY.exec(raw);
+  if (iso) return { y: iso[1]!, mo: iso[2]!, d: iso[3]! };
+  const compact = COMPACT_DATE.exec(raw);
+  if (compact) return { y: compact[1]!, mo: compact[2]!, d: compact[3]! };
+  return null;
+}
 
 /** End of calendar day in IST — a course stays active through the full local day. */
 function endOfIstCalendarDay(raw: string): Date | null {
   const trimmed = raw.trim();
-  const match = ISO_DATE_ONLY.exec(trimmed);
-  if (match) {
-    const [, y, mo, d] = match;
-    return new Date(`${y}-${mo}-${d}T23:59:59.999+05:30`);
+  const parts = calendarDateParts(trimmed);
+  if (parts) {
+    return new Date(`${parts.y}-${parts.mo}-${parts.d}T23:59:59.999+05:30`);
   }
   const parsed = new Date(trimmed);
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -149,10 +157,9 @@ function endOfIstCalendarDay(raw: string): Date | null {
 function parseDisplayDate(raw: string | null | undefined): Date | null {
   if (!raw?.trim()) return null;
   const trimmed = raw.trim();
-  const match = ISO_DATE_ONLY.exec(trimmed);
-  if (match) {
-    const [, y, mo, d] = match;
-    return new Date(`${y}-${mo}-${d}T12:00:00+05:30`);
+  const parts = calendarDateParts(trimmed);
+  if (parts) {
+    return new Date(`${parts.y}-${parts.mo}-${parts.d}T12:00:00+05:30`);
   }
   const parsed = new Date(trimmed);
   return Number.isNaN(parsed.getTime()) ? null : parsed;

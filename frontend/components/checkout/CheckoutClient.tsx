@@ -22,6 +22,7 @@ import { SavedAddressPicker } from "@/components/checkout/SavedAddressPicker";
 import { fetchMe, fetchMyAddresses, type UserAddress } from "@/lib/auth-client";
 import { loadRazorpayScript } from "@/lib/load-razorpay";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { readCourseBatch } from "@/lib/course-batch";
 
 const indiaCheckoutOnly =
   typeof process.env.NEXT_PUBLIC_INDIA_CHECKOUT_ONLY === "string" &&
@@ -94,6 +95,13 @@ export function CheckoutClient() {
   const [showAllFieldErrors, setShowAllFieldErrors] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [customerNotes, setCustomerNotes] = useState("");
+  useEffect(() => {
+    const choice = readCourseBatch();
+    if (!choice) return;
+    const matchesCourse = items.some((item) => item.isDigital && item.productSlug === choice.slug);
+    if (!matchesCourse) return;
+    setCustomerNotes((current) => current || `Course batch: ${choice.label}`);
+  }, [items]);
   const [savedAddresses, setSavedAddresses] = useState<UserAddress[]>([]);
   const idempotencyKey = useMemo(
     () =>

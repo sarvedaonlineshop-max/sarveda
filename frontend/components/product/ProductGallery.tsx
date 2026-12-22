@@ -184,7 +184,7 @@ export function ProductGallery({
   return (
     <div className="flex flex-col gap-3">
       <div
-        className="relative aspect-square w-full touch-pan-y overflow-hidden rounded-2xl bg-[#f6f1e8]"
+        className="relative mx-auto aspect-square w-full touch-pan-y overflow-hidden rounded-2xl bg-[#f6f1e8] lg:max-h-[calc(100dvh-26rem)] lg:w-[min(100%,calc(100dvh-26rem))]"
         onMouseEnter={() => zoomEnabled && !dragging && setZoomActive(true)}
         onMouseLeave={() => setZoomActive(false)}
         onMouseMove={onMainPointerMove}

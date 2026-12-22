@@ -35,6 +35,7 @@ import { ProductGalleryOrderStrip } from "@/components/admin/ProductGalleryOrder
 import { VariantPricingShippingTables } from "@/components/admin/VariantPricingShippingTables";
 import { VariantMediaBlock, type VariantImageForm } from "@/components/admin/VariantMediaBlock";
 import { VariantOptionAxesEditor } from "@/components/admin/VariantOptionAxesEditor";
+import { ProductImageBulkUpload } from "@/components/admin/ProductImageBulkUpload";
 import { ProductImageUpload } from "@/components/admin/ProductImageUpload";
 import { parseNonNegativeNumber, sanitizeNonNegativeInput } from "@/lib/admin-form-numbers";
 import { SeoAnalysisPanel } from "@/components/admin/SeoAnalysisPanel";
@@ -1890,6 +1891,20 @@ export function ProductForm({ productId }: { productId?: string }) {
                 </p>
               </div>
               <ProductGalleryOrderStrip images={images} onReorder={reorderImages} />
+              <ProductImageBulkUpload
+                onUploaded={(uploaded) =>
+                  setImages((prev) => {
+                    const kept = prev.filter((im) => im.url.trim());
+                    const next = [
+                      ...kept,
+                      ...uploaded.map((im) => ({ url: im.url, altText: im.altText, isPrimary: false }))
+                    ];
+                    if (!next.length) return prev;
+                    const primaryIndex = next.findIndex((im) => im.isPrimary);
+                    return next.map((im, i) => ({ ...im, isPrimary: primaryIndex >= 0 ? i === primaryIndex : i === 0 }));
+                  })
+                }
+              />
               {images.map((im, ii) => (
                 <ProductImageUpload
                   key={ii}

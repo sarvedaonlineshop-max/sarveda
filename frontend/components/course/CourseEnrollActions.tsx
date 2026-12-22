@@ -12,6 +12,7 @@ import { usePricingZone } from "@/hooks/usePricingZone";
 import type { EnrollableItem } from "@/lib/enrollable";
 import { absoluteUrl } from "@/lib/site";
 import { useEnquiryAntiSpam } from "@/components/enquiries/useEnquiryAntiSpam";
+import { COURSE_BATCH_EVENT, readCourseBatch, type CourseBatchChoice } from "@/lib/course-batch";
 
 type Props = {
   item: EnrollableItem;
@@ -22,6 +23,8 @@ type Props = {
   registrationClosed?: boolean;
   /** Sidebar embed — skip card wrapper and duplicate price block. */
   embedded?: boolean;
+  /** When the course has open schedule rows, require a chosen batch before paying. */
+  batchRequired?: boolean;
 };
 
 export function CourseEnrollActions({
@@ -29,7 +32,8 @@ export function CourseEnrollActions({
   pathPrefix,
   payLabel,
   registrationClosed = false,
-  embedded = false
+  embedded = false,
+  batchRequired = false
 }: Props) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -38,6 +42,7 @@ export function CourseEnrollActions({
   const [enquiryMessage, setEnquiryMessage] = useState("");
   const [emailSending, setEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
+  const [batchLabel, setBatchLabel] = useState<string | null>(null);
   const { honeypot, turnstile, antiSpamPayload, resetTurnstile, turnstileReady } =
     useEnquiryAntiSpam();
 
@@ -49,8 +54,20 @@ export function CourseEnrollActions({
     (priceQuote.canPay ? `Pay and Enroll ${priceQuote.amountLabel} only` : "Pay and Enroll");
 
   useEffect(() => {
-    setEnquiryMessage(buildCourseEnquiryMessage(course.title));
-  }, [course.title]);
+    if (pathPrefix !== "course") return;
+    const sync = () => setBatchLabel(readCourseBatch(course.slug)?.label ?? null);
+    sync();
+    const onBatch = (event: Event) => {
+      const detail = (event as CustomEvent<CourseBatchChoice>).detail;
+      if (detail?.slug === course.slug) setBatchLabel(detail.label);
+    };
+    window.addEventListener(COURSE_BATCH_EVENT, onBatch);
+    return () => window.removeEventListener(COURSE_BATCH_EVENT, onBatch);
+  }, [course.slug, pathPrefix]);
+  useEffect(() => {
+    const base = buildCourseEnquiryMessage(course.title);
+    setEnquiryMessage(batchLabel ? `${base} I want to enroll for ${batchLabel}.` : base);
+  }, [course.title, batchLabel]);
   const showPay =
     !registrationClosed &&
     (course.enrollmentMode === "CHECKOUT" || course.enrollmentMode === "BOTH") &&
@@ -60,6 +77,11 @@ export function CourseEnrollActions({
     (course.enrollmentMode === "ENQUIRY" || course.enrollmentMode === "BOTH" || !showPay);
 
   const pay = async () => {
+    if (batchRequired && !readCourseBatch(course.slug)) {
+      setError("Choose a date from the schedule before enrolling.");
+      document.getElementById("course-enroll-schedule")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
@@ -165,6 +187,12 @@ export function CourseEnrollActions({
             <p className="font-sans text-xl font-semibold text-stone-900">Enquire for pricing</p>
           ) : null}
 
+          {batchLabel ? (
+            <p className="mb-3 text-sm font-medium text-stone-800">Enrolling for {batchLabel}</p>
+          ) : batchRequired ? (
+            <p className="mb-3 text-sm text-stone-600">Choose a date from the schedule to enroll.</p>
+          ) : null}
+
           <div className={`flex flex-col gap-3 ${embedded ? "" : "mt-5 sm:flex-row sm:flex-wrap"}`}>
             {showPay ? (
               <button
@@ -180,7 +208,10 @@ export function CourseEnrollActions({
             {showEnquire ? (
               <>
                 <a
-                  href={buildEnquiryWhatsAppUrl(course.title, courseUrl)}
+                  href={buildEnquiryWhatsAppUrl(
+                    batchLabel ? `${course.title} (${batchLabel})` : course.title,
+                    courseUrl
+                  )}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-full border border-emerald-600 bg-emerald-50 px-6 text-sm font-semibold text-emerald-900 transition hover:bg-emerald-100"

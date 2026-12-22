@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 
 import { ProductGalleryOrderStrip } from "@/components/admin/ProductGalleryOrderStrip";
+import { ProductImageBulkUpload } from "@/components/admin/ProductImageBulkUpload";
 import { ProductImageUpload } from "@/components/admin/ProductImageUpload";
 import { uploadAdminMedia } from "@/lib/admin-api";
 
@@ -153,6 +154,19 @@ export function VariantMediaBlock({
             Drag thumbnails or cards to reorder · position 1 is primary for this variant
           </p>
           <ProductGalleryOrderStrip images={images} onReorder={reorderImages} />
+          <ProductImageBulkUpload
+            onUploaded={(uploaded) => {
+              const kept = images.filter((im) => im.url.trim());
+              const next = [
+                ...kept,
+                ...uploaded.map((im) => ({ url: im.url, altText: im.altText, isPrimary: false }))
+              ];
+              const primaryIndex = next.findIndex((im) => im.isPrimary);
+              onImagesChange(
+                next.map((im, i) => ({ ...im, isPrimary: primaryIndex >= 0 ? i === primaryIndex : i === 0 }))
+              );
+            }}
+          />
           {images.map((im, ii) => (
             <ProductImageUpload
               key={ii}

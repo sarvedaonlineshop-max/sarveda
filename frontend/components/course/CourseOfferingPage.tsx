@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import { CourseAboutTeachers } from "@/components/content/CourseAboutTeachers";
 import { CourseFaqList } from "@/components/content/CourseFaqList";
+import { CourseBatchSchedule } from "@/components/course/CourseBatchSchedule";
 import { CourseEnrollActions } from "@/components/course/CourseEnrollActions";
 import { CourseZonePrice } from "@/components/course/CourseZonePrice";
 import { ProductRichText } from "@/components/product/ProductRichText";
@@ -10,6 +11,7 @@ import { JsonLd } from "@/components/seo/JsonLd";
 import type { CourseDetail } from "@/lib/course-types";
 import type { CourseExtra, CourseScheduleRow, CourseTeacher } from "@/lib/content-meta";
 import { isCourseUpcoming } from "@/lib/content-meta";
+import { courseBatchDates, courseBatchOpen } from "@/lib/course-batch";
 import type { CourseCurriculumModule } from "@/lib/course-sessions";
 import { breadcrumbJsonLd, courseJsonLd } from "@/lib/seo-product";
 import { absoluteUrl } from "@/lib/site";
@@ -22,18 +24,8 @@ type Batch = {
   timings: string;
 };
 
-function prettyDate(raw: string | null | undefined): string | null {
-  if (!raw?.trim()) return null;
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) return raw.trim();
-  return d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
-}
-
 function whenLabel(row: { startDate?: string | null; endDate?: string | null }): string {
-  const start = prettyDate(row.startDate);
-  const end = prettyDate(row.endDate);
-  if (start && end && start !== end) return `${start} – ${end}`;
-  return start || end || "Dates will be announced";
+  return courseBatchDates(row);
 }
 
 function batchesFrom(extra: CourseExtra, schedule: CourseScheduleRow[]): Batch[] {
@@ -93,6 +85,7 @@ export function CourseOfferingPage({
   const about = extra.aboutTheCourse?.trim() || course.shortDescription?.trim() || "";
   const modules = curriculum.filter((mod) => mod.name?.trim());
   const registrationOpen = isCourseUpcoming(course);
+  const batchRequired = registrationOpen && scheduleRows.some((row) => courseBatchOpen(row));
   const breadcrumbItems = [
     { name: "Home", url: absoluteUrl("/") },
     { name: "Courses", url: absoluteUrl("/courses") },
@@ -134,6 +127,9 @@ export function CourseOfferingPage({
 
       <main className="page-shell grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div className="min-w-0 space-y-10">
+          {scheduleRows.length > 0 ? (
+            <CourseBatchSchedule slug={course.slug} rows={scheduleRows} registrationOpen={registrationOpen} />
+          ) : (
           <section>
             <h2 className="font-serif text-2xl font-semibold text-[#155e4d]">Upcoming dates</h2>
             {cities.length > 1 ? (
@@ -191,6 +187,7 @@ export function CourseOfferingPage({
               </div>
             )}
           </section>
+          )}
 
           {about ? (
             <section>
@@ -243,7 +240,7 @@ export function CourseOfferingPage({
           {extra.faqs?.length ? <CourseFaqList faqs={extra.faqs} /> : null}
         </div>
 
-        <aside className="lg:sticky lg:top-24 lg:self-start">
+        <aside id="course-enroll" className="lg:sticky lg:top-24 lg:self-start">
           <div className="border bg-[#fffbf5] p-5" style={{ borderColor: "var(--brand-cream-dark)" }}>
             {course.priceInPaise > 0 || course.isFree ? (
               <CourseZonePrice
@@ -253,7 +250,13 @@ export function CourseOfferingPage({
                 isFree={course.isFree}
               />
             ) : null}
-            <CourseEnrollActions item={course} pathPrefix="course" registrationClosed={!registrationOpen} embedded />
+            <CourseEnrollActions
+              item={course}
+              pathPrefix="course"
+              registrationClosed={!registrationOpen}
+              batchRequired={batchRequired}
+              embedded
+            />
             <Link href="/courses" className="mt-4 block text-center text-sm text-[#5c534c]">
               Back to all courses
             </Link>
