@@ -22,6 +22,9 @@ function publicMeasurementId(raw: string | undefined): string {
 }
 
 const ga4Id = publicMeasurementId(process.env.NEXT_PUBLIC_GA4_ID);
+/** Thank-you page skips GTM, so GA4 still needs the live measurement id there. */
+const purchaseGa4Id =
+  ga4Id || (isProductionSite() ? "G-M5K32LTYG6" : "");
 /** Ads Meta Pixel — website-code only (not GTM) to avoid double counting. */
 const metaPixelId =
   publicMeasurementId(process.env.NEXT_PUBLIC_META_PIXEL_ID) ||
@@ -30,8 +33,10 @@ const metaPixelId =
 const gtmId =
   publicMeasurementId(process.env.NEXT_PUBLIC_GTM_ID) ||
   (isProductionSite() ? "GTM-N92L9537" : "");
-/** Optional Google Ads account for direct conversion (AW-…). */
-const googleAdsId = publicMeasurementId(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID);
+/** Google Ads account. Thank-you page sends the purchase conversion with order value. */
+const googleAdsId =
+  publicMeasurementId(process.env.NEXT_PUBLIC_GOOGLE_ADS_ID) ||
+  (isProductionSite() ? "AW-11284390441" : "");
 
 /** Body / UI — designer: Manrope (was Inter; revert by swapping imports). */
 const manrope = Manrope({
@@ -148,6 +153,7 @@ export default function RootLayout({
             gtmId={gtmId || undefined}
             metaPixelId={isProd ? metaPixelId || undefined : undefined}
             ga4Id={isProd ? ga4Id || undefined : undefined}
+            purchaseGa4Id={isProd ? purchaseGa4Id || undefined : undefined}
             googleAdsId={isProd ? googleAdsId || undefined : undefined}
           />
         ) : null}

@@ -119,12 +119,36 @@ function trackMeta(
   });
 }
 
-/** Optional direct Google Ads conversion (same idea as Meta pixel on-site). */
+function isLiveStorefront(): boolean {
+  const host = window.location.hostname.toLowerCase();
+  return host === "sarveda.com" || host === "www.sarveda.com";
+}
+
+/** Google Ads purchase conversion. Live GTM sends this label with value 0, so the site sends the real amount. */
 function googleAdsPurchaseSendTo(): string | null {
-  const id = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID?.trim();
-  if (!id) return null;
-  const label = process.env.NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_LABEL?.trim();
-  return label ? `${id}/${label}` : id;
+  let id = process.env.NEXT_PUBLIC_GOOGLE_ADS_ID?.trim() || "";
+  let label = process.env.NEXT_PUBLIC_GOOGLE_ADS_PURCHASE_LABEL?.trim() || "";
+  if (isLiveStorefront()) {
+    id = id || "AW-11284390441";
+    label = label || "CLrBCLu55dAYEKnE6IQq";
+  }
+  if (!id || !label) return null;
+  return `${id}/${label}`;
+}
+
+function whenGtagReady(run: (gtag: NonNullable<Window["gtag"]>) => void): void {
+  safe(() => {
+    const started = Date.now();
+    const tryRun = () => {
+      if (typeof window.gtag === "function") {
+        run(window.gtag);
+        return;
+      }
+      if (Date.now() - started > 20000) return;
+      window.setTimeout(tryRun, 50);
+    };
+    tryRun();
+  });
 }
 
 function trackGoogleAdsConversion(params: {
@@ -133,12 +157,14 @@ function trackGoogleAdsConversion(params: {
   currency: string;
 }): void {
   const sendTo = googleAdsPurchaseSendTo();
-  if (!sendTo || !window.gtag) return;
-  window.gtag("event", "conversion", {
-    send_to: sendTo,
-    value: params.value,
-    currency: params.currency,
-    transaction_id: params.transactionId
+  if (!sendTo) return;
+  whenGtagReady((gtag) => {
+    gtag("event", "conversion", {
+      send_to: sendTo,
+      value: params.value,
+      currency: params.currency,
+      transaction_id: params.transactionId
+    });
   });
 }
 
@@ -187,7 +213,8 @@ export function trackPurchase(params: {
       { event_id: eventId }
     );
 
-    if (window.gtag) {
+    // GTM already sends GA4 purchase from the dataLayer. A second gtag purchase would double-count.
+    if (window.gtag && !document.getElementById("sarveda-gtm-boot")) {
       window.gtag("event", "purchase", {
         transaction_id: params.orderId,
         value,

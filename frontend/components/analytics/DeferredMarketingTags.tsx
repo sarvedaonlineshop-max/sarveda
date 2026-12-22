@@ -9,6 +9,7 @@ type Props = {
   gtmId?: string;
   metaPixelId?: string;
   ga4Id?: string;
+  purchaseGa4Id?: string;
   googleAdsId?: string;
 };
 
@@ -93,21 +94,37 @@ function isPurchasePage(pathname: string | null): boolean {
   return Boolean(pathname?.startsWith("/order/confirmed"));
 }
 
+function bootPurchaseTags(ga4Id: string | undefined, googleAdsId: string | undefined) {
+  if (ga4Id) bootGa(ga4Id, googleAdsId);
+  else if (googleAdsId) bootGa(googleAdsId);
+}
+
 /**
  * Meta stub + init run immediately so Purchase can queue with value.
  * fbevents.js stays deferred until interaction, except on the thank-you page
  * where the valued Purchase must leave before the shopper closes the tab.
  * GTM / GA still wait for interaction or the late fallback so lab LCP stays clean.
+ * The thank-you page skips GTM: that container fires the Google Ads purchase
+ * conversion from the URL alone and sends value 0.
  */
-export function DeferredMarketingTags({ gtmId, metaPixelId, ga4Id, googleAdsId }: Props) {
+export function DeferredMarketingTags({
+  gtmId,
+  metaPixelId,
+  ga4Id,
+  purchaseGa4Id,
+  googleAdsId
+}: Props) {
   const pathname = usePathname();
   const purchasePage = isPurchasePage(pathname);
+  const thankYouGa4Id = purchaseGa4Id || ga4Id;
 
   useIsomorphicLayoutEffect(() => {
-    if (!metaPixelId) return;
-    initMetaPixel(metaPixelId);
-    if (purchasePage) loadMetaScript();
-  }, [metaPixelId, purchasePage]);
+    if (metaPixelId) {
+      initMetaPixel(metaPixelId);
+      if (purchasePage) loadMetaScript();
+    }
+    if (purchasePage) bootPurchaseTags(thankYouGa4Id, googleAdsId);
+  }, [metaPixelId, purchasePage, thankYouGa4Id, googleAdsId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -118,12 +135,14 @@ export function DeferredMarketingTags({ gtmId, metaPixelId, ga4Id, googleAdsId }
       if (cancelled || booted) return;
       booted = true;
       cleanup();
-      if (gtmId) bootGtm(gtmId);
+      // GTM's thank-you URL tag sends Google Ads value 0. The site sends the real value instead.
+      if (gtmId && !purchasePage) bootGtm(gtmId);
       if (metaPixelId) {
         initMetaPixel(metaPixelId);
         loadMetaScript();
       }
-      if (ga4Id) bootGa(ga4Id, googleAdsId);
+      if (purchasePage) bootPurchaseTags(thankYouGa4Id, googleAdsId);
+      else if (ga4Id) bootGa(ga4Id, googleAdsId);
       else if (googleAdsId) bootGa(googleAdsId);
     };
 
@@ -156,7 +175,7 @@ export function DeferredMarketingTags({ gtmId, metaPixelId, ga4Id, googleAdsId }
       cancelled = true;
       cleanup();
     };
-  }, [gtmId, metaPixelId, ga4Id, googleAdsId, purchasePage]);
+  }, [gtmId, metaPixelId, ga4Id, thankYouGa4Id, googleAdsId, purchasePage]);
 
   return null;
 }
