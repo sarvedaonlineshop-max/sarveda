@@ -134,6 +134,8 @@ function productApi(method: string, path: string): boolean {
 
 function courseApi(method: string, path: string): boolean {
   if (under(path, "/api/admin/content/courses")) return true;
+  // Course editors pick facilitators from the mentor list. Read only.
+  if (method === "GET" && under(path, "/api/admin/content/mentors")) return true;
   if (method === "POST" && path === "/api/admin/courses/seo-suggest") return true;
   if (method === "POST" && path === "/api/admin/media/upload") return true;
   return false;

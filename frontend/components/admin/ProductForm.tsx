@@ -551,7 +551,7 @@ export function ProductForm({ productId }: { productId?: string }) {
     if (target === "variants") {
       variants.forEach((v, i) => {
         if (!v.sku.trim()) errors[`variants.${i}.sku`] = "SKU is required.";
-        if (variants.length > 1) {
+        if (variants.length > 1 && v.status !== "INACTIVE") {
           v.attributes.forEach((attr, ai) => {
             const axisHasValues = optionAxes[ai]?.values.some((val) => val.trim());
             if (axisHasValues && !attr.value.trim()) {
@@ -1706,7 +1706,13 @@ export function ProductForm({ productId }: { productId?: string }) {
                         notForSale ? (
                           <button
                             type="button"
-                            className="text-xs font-semibold text-emerald-800 hover:underline dark:text-emerald-300"
+                            disabled={v.attributes.some((attr) => !attr.value.trim())}
+                            title={
+                              v.attributes.some((attr) => !attr.value.trim())
+                                ? "This stopped SKU is missing an option, so it stays off the shop."
+                                : undefined
+                            }
+                            className="text-xs font-semibold text-emerald-800 hover:underline disabled:cursor-not-allowed disabled:text-stone-400 disabled:no-underline dark:text-emerald-300"
                             onClick={() => sellAgain(v.id!)}
                           >
                             Sell again
@@ -1741,9 +1747,14 @@ export function ProductForm({ productId }: { productId?: string }) {
                       return (
                         <div key={`${vi}-${attr.slug}-${ai}`}>
                           <label className={labelCls}>{label}</label>
-                          {choices.length > 0 ? (
+                          {notForSale && !attr.value.trim() ? (
+                            <p className="mt-1 rounded-lg border border-dashed border-[var(--admin-card-border,#e0d8ce)] bg-[var(--admin-input-bg,#faf9f7)] px-3 py-2 text-xs text-[var(--admin-text-muted,#8a7060)]">
+                              This stopped SKU has no {label}. It stays off the shop.
+                            </p>
+                          ) : choices.length > 0 ? (
                             <select
                               value={attr.value}
+                              disabled={notForSale}
                               onChange={(e) =>
                                 setVariants((prev) =>
                                   prev.map((x, i) =>

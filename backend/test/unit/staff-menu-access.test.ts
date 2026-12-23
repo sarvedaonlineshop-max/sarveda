@@ -24,11 +24,16 @@ describe("staff menus", () => {
     expect(staffAdminRequestAllowed("prakash@sarveda.com", "POST", "/api/complaints/auth/from-admin")).toBe(true);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/complaints/admin/whitelist")).toBe(false);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/admin/content/courses")).toBe(true);
+    expect(staffAdminRequestAllowed("prakash@sarveda.com", "GET", "/api/admin/content/mentors")).toBe(true);
+    expect(staffAdminRequestAllowed("prakash@sarveda.com", "POST", "/api/admin/content/mentors")).toBe(false);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/admin/orders")).toBe(false);
   });
 
   it("gives Santhosh and Varun the order desk plus catalog", () => {
     expect(staffAllowsPage("santhosh@sarveda.com", "/admin/chats")).toBe(true);
+    expect(staffAllowsPage("santhosh@sarveda.com", "/admin/content", "?type=courses")).toBe(true);
+    expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/content/courses")).toBe(true);
+    expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/content/mentors")).toBe(true);
     expect(staffAllowsPage("varun@sarveda.com", "/admin/inventory")).toBe(true);
     expect(staffAllowsPage("varun@sarveda.com", "/admin")).toBe(true);
     expect(staffAllowsPage("amit@sarveda.com", "/admin")).toBe(true);

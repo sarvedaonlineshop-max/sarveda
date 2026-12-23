@@ -21,6 +21,7 @@ type Props = {
 export function CourseMentorPicker({ selectedIds, onChange }: Props) {
   const [mentors, setMentors] = useState<MentorOption[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [q, setQ] = useState("");
 
   useEffect(() => {
@@ -36,6 +37,11 @@ export function CourseMentorPicker({ selectedIds, onChange }: Props) {
             slug: row.slug
           }))
         );
+        setLoadError(null);
+      } catch (err) {
+        if (cancelled) return;
+        setMentors([]);
+        setLoadError(err instanceof Error ? err.message : "Could not load mentors.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -75,6 +81,8 @@ export function CourseMentorPicker({ selectedIds, onChange }: Props) {
       />
       {loading ? (
         <p className="text-sm text-stone-500">Loading mentors…</p>
+      ) : loadError ? (
+        <p className="text-sm text-red-700 dark:text-red-400">{loadError}</p>
       ) : filtered.length === 0 ? (
         <p className="text-sm text-stone-500">
           No mentors found.{" "}

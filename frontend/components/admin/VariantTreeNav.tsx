@@ -49,9 +49,22 @@ function claimLeaf(
   node.notForSale = notForSale;
 }
 
+function missingOption(axes: OptionAxisForm[], variant: VariantRow): boolean {
+  if (axes.length === 0) return false;
+  return axes.some((_, i) => !variant.attributes[i]?.value.trim());
+}
+
+function stoppedSkuLabel(variant: VariantRow, index: number): string {
+  const sku = variant.sku?.trim();
+  return sku || `Stopped SKU ${index + 1}`;
+}
+
 function buildRoot(axes: OptionAxisForm[], variants: VariantRow[]): Map<string, Branch> {
   const root = new Map<string, Branch>();
   variants.forEach((v, index) => {
+    // A stopped leftover SKU can be missing a later option (Type set, Note empty).
+    // That is not a shopper combination, so it must not appear as "(pick Note)".
+    if (v.notForSale && missingOption(axes, v)) return;
     const path = axes.map((axis, i) => v.attributes[i]?.value.trim() || "");
     if (path.every((p) => !p)) {
       claimLeaf(root, `Unassigned ${index + 1}`, index, v.sku, Boolean(v.notForSale));
@@ -138,9 +151,13 @@ function TreeNodes({
 
 export function VariantTreeNav({ axes, variants, selectedIndex, onSelect }: Props) {
   const tree = buildRoot(axes, variants);
+  const stoppedLeftovers = variants
+    .map((variant, index) => ({ variant, index }))
+    .filter(({ variant }) => variant.notForSale && missingOption(axes, variant));
   const selected = variants[selectedIndex];
   const selectedLabel = selected
-    ? variantLabelFromAttributes(selected.attributes) || `Variant ${selectedIndex + 1}`
+    ? variantLabelFromAttributes(selected.attributes) ||
+      (selected.notForSale ? stoppedSkuLabel(selected, selectedIndex) : `Variant ${selectedIndex + 1}`)
     : "";
 
   return (
@@ -151,13 +168,39 @@ export function VariantTreeNav({ axes, variants, selectedIndex, onSelect }: Prop
       <p className="mb-2 px-1 text-[11px] text-[var(--admin-text-muted,#8a7060)]">
         {selectedLabel ? `Editing ${selectedLabel}` : "Pick a combination"}
       </p>
-      {tree.size === 0 ? (
+      {tree.size === 0 && stoppedLeftovers.length === 0 ? (
         <p className="px-1 text-xs text-[var(--admin-text-muted,#8a7060)]">
           Add dropdown options, then create combinations.
         </p>
       ) : (
         <TreeNodes nodes={tree} depth={0} selectedIndex={selectedIndex} onSelect={onSelect} />
       )}
+      {stoppedLeftovers.length > 0 ? (
+        <div className="mt-3 border-t border-stone-200 pt-2 dark:border-stone-700">
+          <p className="px-2 py-1 text-[11px] font-semibold uppercase tracking-wider text-stone-500">
+            Stopped SKUs
+          </p>
+          <ul className="space-y-0.5">
+            {stoppedLeftovers.map(({ variant, index }) => {
+              const selectedLeaf = index === selectedIndex;
+              return (
+                <li key={`stopped-${variant.sku || index}`}>
+                  <button
+                    type="button"
+                    onClick={() => onSelect(index)}
+                    className={`w-full rounded-md px-2 py-1.5 text-left text-sm transition-colors ${leafClass(
+                      selectedLeaf,
+                      true
+                    )}`}
+                  >
+                    {stoppedSkuLabel(variant, index)}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
     </aside>
   );
 }
