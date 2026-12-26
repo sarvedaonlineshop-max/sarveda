@@ -21,6 +21,7 @@ import {
   fetchCmsPageSlugs,
   skipBuildTimeStaticParams
 } from "@/lib/api";
+import { reservedAppSlugs } from "@/lib/reserved-app-slugs";
 import { breadcrumbJsonLd } from "@/lib/seo-product";
 import { htmlToPlainText } from "@/lib/sanitize-html";
 import { absoluteUrl, canonical, isProductionSite } from "@/lib/site";
@@ -34,7 +35,8 @@ export async function generateStaticParams() {
     fetchCmsPageSlugs({ next: { revalidate: 3600 } }),
     fetchBlogSlugs({ next: { revalidate: 3600 } })
   ]);
-  const slugs = Array.from(new Set([...cmsSlugs, ...blogSlugs]));
+  const reserved = reservedAppSlugs();
+  const slugs = Array.from(new Set([...cmsSlugs, ...blogSlugs])).filter((slug) => !reserved.has(slug));
   return slugs.map((slug) => ({ slug }));
 }
 
