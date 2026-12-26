@@ -299,14 +299,87 @@ export function ContentForm({ type, itemId }: Props) {
         </Field>
 
         {type === "events" ? (
-          <Field label="Start date & time">
-            <input
-              type="datetime-local"
-              value={values.startDate}
-              onChange={(e) => setValues((v) => ({ ...v, startDate: e.target.value }))}
-              className={inputClass}
+          <>
+            <Field label="Start date & time">
+              <input
+                type="datetime-local"
+                value={values.startDate}
+                onChange={(e) => setValues((v) => ({ ...v, startDate: e.target.value }))}
+                className={inputClass}
+              />
+            </Field>
+            <ContentImageUpload
+              label="Event banner"
+              url={values.imageUrl}
+              onUrlChange={(imageUrl) => setValues((v) => ({ ...v, imageUrl }))}
+              folder="events"
+              preview="wide"
+              hint="Wide banner at the top of the event page and on the events list · JPEG, PNG or WebP · max 10MB"
             />
-          </Field>
+            <Field label="Venue">
+              <input
+                value={values.courseVenue}
+                onChange={(e) => setValues((v) => ({ ...v, courseVenue: e.target.value }))}
+                placeholder="e.g. Sarveda Warehouse, Mysore"
+                className={inputClass}
+              />
+            </Field>
+            <Field label="Short description">
+              <input
+                value={values.shortDescription}
+                onChange={(e) => setValues((v) => ({ ...v, shortDescription: e.target.value }))}
+                className={inputClass}
+              />
+            </Field>
+            <label className="flex cursor-pointer items-center gap-2 text-sm text-stone-700 dark:text-stone-200">
+              <input
+                type="checkbox"
+                checked={values.courseIsFree}
+                onChange={(e) =>
+                  setValues((v) => ({
+                    ...v,
+                    courseIsFree: e.target.checked,
+                    priceInr: e.target.checked ? "" : v.priceInr,
+                    enrollmentMode: e.target.checked
+                      ? "ENQUIRY"
+                      : v.enrollmentMode === "ENQUIRY"
+                        ? "CHECKOUT"
+                        : v.enrollmentMode
+                  }))
+                }
+                className="rounded border-stone-300 text-amber-600"
+              />
+              Free event
+            </label>
+            <Field label="Price (INR, GST inclusive)">
+              <input
+                type="text"
+                inputMode="decimal"
+                disabled={values.courseIsFree}
+                value={values.priceInr}
+                onChange={(e) =>
+                  setValues((v) => ({
+                    ...v,
+                    priceInr: sanitizeNonNegativeInput(e.target.value)
+                  }))
+                }
+                placeholder={values.courseIsFree ? "Free" : "e.g. 500"}
+                className={inputClass}
+              />
+            </Field>
+            <Field label="How can people join?">
+              <select
+                value={values.enrollmentMode}
+                disabled={values.courseIsFree}
+                onChange={(e) => setValues((v) => ({ ...v, enrollmentMode: e.target.value }))}
+                className={inputClass}
+              >
+                <option value="ENQUIRY">Enquiry only (WhatsApp / email)</option>
+                <option value="CHECKOUT">Online payment only</option>
+                <option value="BOTH">Enquiry + online payment</option>
+              </select>
+            </Field>
+          </>
         ) : null}
 
         {type === "mentors" || type === "vaidyas" ? (

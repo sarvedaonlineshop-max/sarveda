@@ -160,8 +160,10 @@ function mentorApi(method: string, path: string): boolean {
   return false;
 }
 
-function eventApi(email: string | null | undefined, path: string): boolean {
-  return staffSeesEvents(email) && under(path, "/api/admin/content/events");
+function eventApi(email: string | null | undefined, method: string, path: string): boolean {
+  if (!staffSeesEvents(email)) return false;
+  if (under(path, "/api/admin/content/events")) return true;
+  return method === "POST" && path === "/api/admin/media/upload";
 }
 
 /** API gate. Unlisted staff are allowed through. */
@@ -190,7 +192,7 @@ export function staffAdminRequestAllowed(email: string | null | undefined, metho
     return false;
   }
 
-  if (productApi(verb, path) || courseApi(verb, path) || mentorApi(verb, path) || eventApi(email, path)) {
+  if (productApi(verb, path) || courseApi(verb, path) || mentorApi(verb, path) || eventApi(email, verb, path)) {
     return true;
   }
   if (kind === "orders-desk") {

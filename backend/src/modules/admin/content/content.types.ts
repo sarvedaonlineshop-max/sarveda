@@ -43,6 +43,7 @@ export type ContentCreateBody = {
   seoDescription?: string | null;
   seoKeyword?: string | null;
   startDate?: string;
+  endDate?: string;
   imageUrl?: string | null;
   shortDescription?: string | null;
   mentorIds?: string[];

@@ -17,6 +17,7 @@ export const contentCreateSchema = z.object({
   seoDescription: nullableString,
   seoKeyword: nullableString,
   startDate: optionalString,
+  endDate: optionalString,
   imageUrl: nullableString,
   shortDescription: nullableString,
   mentorIds: z.array(z.string().uuid()).optional(),

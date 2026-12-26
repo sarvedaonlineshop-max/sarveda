@@ -303,12 +303,14 @@ export function formatEventCardWhen(event: EventListItem): string {
     hour: "numeric",
     minute: "2-digit",
     hour12: true,
+    timeZone: "Asia/Kolkata",
     timeZoneName: "short"
   });
   const date = start.toLocaleDateString("en-IN", {
     month: "long",
     day: "numeric",
-    year: "numeric"
+    year: "numeric",
+    timeZone: "Asia/Kolkata"
   });
   return `${time}\n${date}`;
 }

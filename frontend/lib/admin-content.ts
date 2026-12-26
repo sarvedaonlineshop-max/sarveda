@@ -138,6 +138,14 @@ export const emptyContentForm: ContentFormValues = {
   checkoutVariantSku: ""
 };
 
+function isoToDatetimeLocal(raw: string | null | undefined): string {
+  if (!raw?.trim()) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return raw.trim().slice(0, 16);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
 function isoDateToInput(raw: string | null | undefined): string {
   if (!raw?.trim()) return "";
   const d = new Date(raw);
@@ -207,6 +215,22 @@ export function itemToFormValues(type: AdminContentType, item: Record<string, un
       imageUrl: (item.photoUrl as string) ?? "",
       expertise: (item.expertise as string) ?? "",
       speciality: (item.speciality as string) ?? ""
+    };
+  }
+
+  if (type === "events") {
+    return {
+      ...base,
+      startDate: isoToDatetimeLocal(item.startDate as string | null | undefined),
+      imageUrl: (item.imageUrl as string) ?? "",
+      shortDescription: (item.shortDescription as string) ?? "",
+      courseVenue: (item.venue as string) ?? "",
+      courseIsFree: typeof item.priceInPaise === "number" ? item.priceInPaise <= 0 : true,
+      priceInr:
+        typeof item.priceInPaise === "number" && item.priceInPaise > 0
+          ? String(item.priceInPaise / 100)
+          : "",
+      enrollmentMode: (item.enrollmentMode as string) ?? "ENQUIRY"
     };
   }
 
@@ -414,6 +438,17 @@ export function formValuesToPayload(type: AdminContentType, values: ContentFormV
     base.priceUsdCents = priceUsdCents;
     base.enrollmentMode = values.enrollmentMode;
     base.checkoutVariantSku = values.checkoutVariantSku.trim() || null;
+  } else if (type === "events") {
+    const rupees = parseFloat(values.priceInr.replace(/,/g, "")) || 0;
+    const priceInPaise = values.courseIsFree ? 0 : Math.round(Math.max(0, rupees) * 100);
+    base.title = values.title.trim();
+    base.description = values.body.trim() || null;
+    base.shortDescription = values.shortDescription.trim() || null;
+    base.imageUrl = values.imageUrl.trim() || null;
+    base.venue = values.courseVenue.trim() || null;
+    base.isFree = values.courseIsFree || priceInPaise <= 0;
+    base.priceInPaise = priceInPaise;
+    base.enrollmentMode = values.courseIsFree || priceInPaise <= 0 ? "ENQUIRY" : values.enrollmentMode;
   } else {
     base.title = values.title.trim();
     base.description = values.body.trim() || null;

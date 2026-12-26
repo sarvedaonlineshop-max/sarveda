@@ -9,6 +9,7 @@ import type {
 import { prisma } from "../../../config/db";
 import { slugify } from "../../../utils/slugify";
 import { ensureCourseCheckoutVariant } from "../../../utils/course-checkout-product";
+import { ensureDigitalCheckoutOffer } from "../../../utils/digital-checkout-offer";
 import { stripSessionsFromHtml } from "../../../utils/course-sessions";
 import type {
   ContentCreateBody,
@@ -163,6 +164,35 @@ async function courseCheckoutVariantId(
 function normalizeEventStatus(raw?: string): EventStatus {
   if (raw === "PUBLISHED" || raw === "CANCELLED") return raw;
   return "DRAFT";
+}
+
+function parseOptionalDate(raw: string | undefined, label: string): Date | null {
+  if (!raw?.trim()) return null;
+  const value = new Date(raw);
+  if (Number.isNaN(value.getTime())) throw httpError(`Invalid ${label}`);
+  return value;
+}
+
+async function syncEventCheckoutOffer(event: {
+  id: string;
+  slug: string;
+  title: string;
+  imageUrl: string | null;
+  priceInPaise: number;
+  enrollmentMode: CourseEnrollmentMode;
+}) {
+  if (event.enrollmentMode === "ENQUIRY" || event.priceInPaise <= 0) return;
+  await ensureDigitalCheckoutOffer(prisma, {
+    kind: "EVENT",
+    entitySlug: event.slug,
+    eventId: event.id,
+    title: event.title,
+    priceInPaise: event.priceInPaise,
+    priceUsdCents: null,
+    imageUrl: event.imageUrl,
+    skuPrefix: "EVENT",
+    materializeVariant: false
+  });
 }
 
 function parseCourseExtraRecord(extra: Prisma.JsonValue | null | undefined): Record<string, unknown> {
@@ -757,17 +787,25 @@ export async function createContent(type: ContentType, body: ContentCreateBody) 
     case "events": {
       const startDate = body.startDate ? new Date(body.startDate) : new Date();
       if (Number.isNaN(startDate.getTime())) throw httpError("Invalid startDate");
+      const pricing = coursePricingFromBody(body);
       const item = await prisma.event.create({
         data: {
           title,
           slug,
           description: body.description ?? body.content ?? null,
+          shortDescription: body.shortDescription ?? null,
           startDate,
+          endDate: parseOptionalDate(body.endDate, "endDate"),
+          venue: body.venue?.trim() || null,
+          imageUrl: body.imageUrl ?? null,
+          priceInPaise: pricing.priceInPaise,
+          enrollmentMode: pricing.enrollmentMode,
           status: normalizeEventStatus(body.status),
           seoTitle: body.seoTitle ?? null,
           seoDescription: body.seoDescription ?? null
         }
       });
+      await syncEventCheckoutOffer(item);
       return { item };
     }
     case "blog": {
@@ -989,6 +1027,19 @@ export async function updateContent(type: ContentType, id: string, body: Content
     case "events": {
       const title = body.title ?? (raw.title as string);
       const slug = body.slug ? await uniqueSlug(body.slug, type, id) : (raw.slug as string);
+      const pricing =
+        body.isFree !== undefined ||
+        body.priceInPaise !== undefined ||
+        body.enrollmentMode !== undefined
+          ? coursePricingFromBody({
+              isFree: body.isFree ?? ((raw.priceInPaise as number) <= 0),
+              priceInPaise:
+                body.priceInPaise !== undefined
+                  ? body.priceInPaise
+                  : (raw.priceInPaise as number),
+              enrollmentMode: body.enrollmentMode ?? (raw.enrollmentMode as string)
+            })
+          : null;
       const data: Prisma.EventUpdateInput = {
         title,
         slug,
@@ -998,19 +1049,36 @@ export async function updateContent(type: ContentType, id: string, body: Content
             : body.content !== undefined
               ? body.content
               : (raw.description as string | null),
+        shortDescription:
+          body.shortDescription !== undefined
+            ? body.shortDescription
+            : (raw.shortDescription as string | null),
+        venue: body.venue !== undefined ? body.venue?.trim() || null : (raw.venue as string | null),
+        imageUrl:
+          body.imageUrl !== undefined ? body.imageUrl : (raw.imageUrl as string | null),
         status: body.status ? normalizeEventStatus(body.status) : (raw.status as EventStatus),
         seoTitle: body.seoTitle !== undefined ? body.seoTitle : (raw.seoTitle as string | null),
         seoDescription:
           body.seoDescription !== undefined
             ? body.seoDescription
-            : (raw.seoDescription as string | null)
+            : (raw.seoDescription as string | null),
+        ...(pricing
+          ? {
+              priceInPaise: pricing.priceInPaise,
+              enrollmentMode: pricing.enrollmentMode
+            }
+          : {})
       };
       if (body.startDate) {
         const d = new Date(body.startDate);
         if (Number.isNaN(d.getTime())) throw httpError("Invalid startDate");
         data.startDate = d;
       }
+      if (body.endDate !== undefined) {
+        data.endDate = parseOptionalDate(body.endDate, "endDate");
+      }
       const item = await prisma.event.update({ where: { id }, data });
+      await syncEventCheckoutOffer(item);
       return { item };
     }
     case "blog": {
