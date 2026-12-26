@@ -113,7 +113,7 @@
   position: fixed;
   z-index: 55;
   left: 1rem;
-  right: 4.75rem;
+  right: 1rem;
   bottom: max(1.25rem, env(safe-area-inset-bottom));
   display: flex;
   min-height: 56px;
@@ -122,6 +122,11 @@
   justify-content: center;
   border-radius: 999px;
   line-height: 1.2;
+}
+
+/* Keep WhatsApp above the floating reserve bar on phones */
+:global(body.royal-reserve-visible) :global(a[aria-label="Chat on WhatsApp"]) {
+  bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 768px) {
   .floating { display: none; }

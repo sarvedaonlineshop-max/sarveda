@@ -51,8 +51,12 @@ function FloatingReserve({ price }: { price: string }) {
     return () => observer.disconnect();
   }, []);
 
+  useEffect(() => {
+    document.body.classList.toggle("royal-reserve-visible", show);
+    return () => document.body.classList.remove("royal-reserve-visible");
+  }, [show]);
+
   if (!show) return null;
-  // Full width up to the WhatsApp button; the cart button is hidden on this page.
   return createPortal(
     <a href="#register" className={`${styles.goldButton} ${styles.floating} md:hidden`}>
       <span className="text-[15px] font-bold">Reserve spot</span>
@@ -199,7 +203,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
       : /sarveda warehouse/i.test(`${venueName} ${venue}`)
         ? COMPANY_WAREHOUSE_MAPS_URL
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue)}`;
-  const priceLabel = event.priceInPaise > 0 ? price.amountLabel : "Free entry";
+  const priceLabel = event.priceInPaise > 0 ? `${price.amountLabel} only` : "Free entry";
   const photos = content.photos.map((p) => resolveMediaUrl(p)).filter((p): p is string => Boolean(p));
   const sidePhotos = photos.slice(0, 2);
   const rowPhotos = photos.slice(2);
@@ -405,7 +409,6 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
               <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#8a5a14]">Your invitation</p>
               <p className="mt-3 font-serif text-6xl font-bold lining-nums text-[#4a1410]">
                 {priceLabel}
-                {event.priceInPaise > 0 ? " only" : ""}
               </p>
               {event.priceInPaise > 0 ? <p className="mt-1 text-base text-brand-ink/80">per person</p> : null}
               {content.notes.length ? (
