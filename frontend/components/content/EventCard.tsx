@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 
 import type { EventListItem } from "@/lib/event-types";
 import { eventCardTypeLabel, formatEventCardWhen } from "@/lib/content-meta";
+import { eventLayoutOf } from "@/lib/event-royal";
 import { resolveMediaUrl } from "@/lib/media-cdn";
 import { formatINRFromPaise } from "@/lib/money";
 
@@ -58,17 +59,50 @@ export function EventCard({ event, compact = false }: Props) {
     return () => obs.disconnect();
   }, []);
 
+  const reveal = {
+    opacity: 0,
+    transform: "translateY(24px)",
+    transition:
+      "opacity 0.55s cubic-bezier(0.22,1,0.36,1), transform 0.55s cubic-bezier(0.22,1,0.36,1), box-shadow 0.3s ease"
+  };
+
+  // Royal events have a designed poster carrying date and venue, so show all of it.
+  if (imageSrc && eventLayoutOf(event.extra) === "ROYAL") {
+    return (
+      <Link
+        ref={ref}
+        href={`/event/${event.slug}`}
+        aria-label={`${event.title}. ${when.replace(/\n/g, ", ")}`}
+        className={`group flex ${CONTENT_CARD_HEIGHT} w-full flex-col overflow-hidden rounded-xl bg-[#2c0c0a] shadow-card transition-shadow duration-300 hover:shadow-card-hover`}
+        style={reveal}
+      >
+        <div className="relative min-h-0 flex-1">
+          <Image
+            src={imageSrc}
+            alt={event.title}
+            fill
+            sizes="(max-width: 768px) 86vw, 400px"
+            className="object-contain transition-transform duration-500 group-hover:scale-[1.02]"
+          />
+        </div>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#ffd98a]/30 px-4 py-3 sm:px-5">
+          <p className="text-lg font-bold tabular-nums text-[#ffe7b0]">
+            {event.priceInPaise <= 0 ? "Free" : formatINRFromPaise(event.priceInPaise)}
+          </p>
+          <span className="inline-flex min-h-[40px] items-center rounded-full bg-[#f2b43c] px-6 text-sm font-bold uppercase tracking-wide text-[#2c0c0a] transition-colors group-hover:bg-[#ffd36e]">
+            Explore
+          </span>
+        </div>
+      </Link>
+    );
+  }
+
   return (
     <Link
       ref={ref}
       href={`/event/${event.slug}`}
       className={`group flex ${CONTENT_CARD_HEIGHT} w-full flex-col overflow-hidden rounded-xl shadow-card transition-shadow duration-300 hover:shadow-card-hover`}
-      style={{
-        opacity: 0,
-        transform: "translateY(24px)",
-        transition:
-          "opacity 0.55s cubic-bezier(0.22,1,0.36,1), transform 0.55s cubic-bezier(0.22,1,0.36,1), box-shadow 0.3s ease"
-      }}
+      style={reveal}
     >
       <div className={`relative ${CONTENT_CARD_IMAGE_BAND} shrink-0 overflow-hidden bg-[#EDE4D3]`}>
         <span className="absolute left-3 top-3 z-10 inline-flex max-w-[calc(100%-1.5rem)] items-center rounded-full border border-white/70 bg-white/95 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.12em] text-brand-ink shadow-sm backdrop-blur-sm">

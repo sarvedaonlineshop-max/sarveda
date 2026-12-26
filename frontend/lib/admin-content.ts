@@ -1,3 +1,11 @@
+import {
+  cleanRoyalContent,
+  emptyRoyalContent,
+  eventLayoutOf,
+  royalContentOf,
+  type EventLayout,
+  type RoyalContent
+} from "@/lib/event-royal";
 import type { AdminContentType } from "@/lib/admin-api";
 import { parseCourseExtra, parseCourseSchedule } from "@/lib/content-meta";
 import type { CourseFaqForm } from "@/components/admin/CourseFaqFields";
@@ -63,6 +71,8 @@ export function contentStatusOptions(type: AdminContentType): { value: string; l
 }
 
 export type ContentFormValues = {
+  eventLayout: EventLayout;
+  eventRoyal: RoyalContent;
   title: string;
   slug: string;
   status: string;
@@ -101,6 +111,8 @@ export type ContentFormValues = {
 };
 
 export const emptyContentForm: ContentFormValues = {
+  eventLayout: "STANDARD",
+  eventRoyal: emptyRoyalContent(),
   title: "",
   slug: "",
   status: "DRAFT",
@@ -170,6 +182,8 @@ export function itemToFormValues(type: AdminContentType, item: Record<string, un
   const status = (item.status as string) ?? "DRAFT";
 
   const base: ContentFormValues = {
+    eventLayout: eventLayoutOf(item.extra),
+    eventRoyal: royalContentOf(item.extra),
     title,
     slug: (item.slug as string) ?? "",
     status,
@@ -448,6 +462,8 @@ export function formValuesToPayload(type: AdminContentType, values: ContentFormV
     base.venue = values.courseVenue.trim() || null;
     base.isFree = values.courseIsFree || priceInPaise <= 0;
     base.priceInPaise = priceInPaise;
+    base.eventLayout = values.eventLayout;
+    base.eventRoyal = cleanRoyalContent(values.eventRoyal);
     base.enrollmentMode = values.courseIsFree || priceInPaise <= 0 ? "ENQUIRY" : values.enrollmentMode;
   } else {
     base.title = values.title.trim();

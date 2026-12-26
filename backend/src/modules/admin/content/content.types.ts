@@ -102,6 +102,26 @@ export type ContentCreateBody = {
   priceUsdCents?: number | null;
   enrollmentMode?: string;
   checkoutVariantSku?: string | null;
+  /** Events only: which public page design to use, and its content. */
+  eventLayout?: "STANDARD" | "ROYAL";
+  eventRoyal?: {
+    eyebrow: string;
+    tagline: string;
+    intro: string;
+    artistsHeading: string;
+    artists: Array<{ title: string; description: string; imageUrl: string }>;
+    flowHeading: string;
+    flow: Array<{ time: string; title: string }>;
+    experienceHeading: string;
+    experienceText: string;
+    notes: string[];
+    closingTitle: string;
+    closingText: string;
+    heroImageUrl?: string;
+    photos?: string[];
+    venueLabel?: string;
+    mapUrl?: string;
+  };
 };
 
 export type ContentUpdateBody = Partial<ContentCreateBody>;

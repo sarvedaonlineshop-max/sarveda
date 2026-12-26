@@ -11,6 +11,7 @@ import { slugify } from "../../../utils/slugify";
 import { ensureCourseCheckoutVariant } from "../../../utils/course-checkout-product";
 import { ensureDigitalCheckoutOffer } from "../../../utils/digital-checkout-offer";
 import { stripSessionsFromHtml } from "../../../utils/course-sessions";
+import { mergeEventExtra } from "./eventLayout";
 import type {
   ContentCreateBody,
   ContentListResult,
@@ -802,7 +803,8 @@ export async function createContent(type: ContentType, body: ContentCreateBody) 
           enrollmentMode: pricing.enrollmentMode,
           status: normalizeEventStatus(body.status),
           seoTitle: body.seoTitle ?? null,
-          seoDescription: body.seoDescription ?? null
+          seoDescription: body.seoDescription ?? null,
+          extra: mergeEventExtra(null, body)
         }
       });
       await syncEventCheckoutOffer(item);
@@ -1041,6 +1043,7 @@ export async function updateContent(type: ContentType, id: string, body: Content
             })
           : null;
       const data: Prisma.EventUpdateInput = {
+        extra: mergeEventExtra(raw.extra, body),
         title,
         slug,
         description:

@@ -6,9 +6,11 @@ import { ContentHeroBanner } from "@/components/content/ContentHeroBanner";
 import { CourseEnrollActions } from "@/components/course/CourseEnrollActions";
 import { Breadcrumbs } from "@/components/product/Breadcrumbs";
 import { ProductRichText } from "@/components/product/ProductRichText";
+import { RoyalEventPage } from "@/components/event/royal/RoyalEventPage";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { fetchEventBySlug, fetchEventSlugs, skipBuildTimeStaticParams } from "@/lib/api";
 import { resolveMediaUrl } from "@/lib/media-cdn";
+import { eventLayoutOf } from "@/lib/event-royal";
 import { breadcrumbJsonLd, eventJsonLd } from "@/lib/seo-product";
 import { htmlToPlainText } from "@/lib/sanitize-html";
 import { absoluteUrl, canonical, isProductionSite } from "@/lib/site";
@@ -61,6 +63,15 @@ export default async function EventDetailPage({ params }: Props) {
     { name: "Events", url: absoluteUrl("/events") },
     { name: event.title, url: absoluteUrl(`/event/${event.slug}`) }
   ];
+
+  if (eventLayoutOf(event.extra) === "ROYAL") {
+    return (
+      <>
+        <JsonLd data={[eventJsonLd(event), breadcrumbJsonLd(breadcrumbItems)]} />
+        <RoyalEventPage event={event} />
+      </>
+    );
+  }
 
   return (
     <>

@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { eventLayoutSchema, eventRoyalSchema } from "./eventLayout";
+
 const optionalString = z.string().optional();
 const nullableString = z.string().nullable().optional();
 
@@ -93,7 +95,9 @@ export const contentCreateSchema = z.object({
   priceInPaise: z.number().int().min(0).optional(),
   priceUsdCents: z.number().int().min(0).nullable().optional(),
   enrollmentMode: optionalString,
-  checkoutVariantSku: nullableString
+  checkoutVariantSku: nullableString,
+  eventLayout: eventLayoutSchema.optional(),
+  eventRoyal: eventRoyalSchema.optional()
 });
 
 export const contentUpdateSchema = contentCreateSchema.partial();

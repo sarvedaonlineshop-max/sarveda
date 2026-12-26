@@ -11,6 +11,7 @@ import { ContentImageUpload } from "@/components/admin/ContentImageUpload";
 import { ContentVideoUpload } from "@/components/admin/ContentVideoUpload";
 import { CourseCurriculumFields } from "@/components/admin/CourseCurriculumFields";
 import { CourseFaqFields } from "@/components/admin/CourseFaqFields";
+import { EventRoyalFields } from "@/components/admin/EventRoyalFields";
 import { CourseMentorPicker } from "@/components/admin/CourseMentorPicker";
 import { CourseScheduleFields } from "@/components/admin/CourseScheduleFields";
 import { CourseSessionFields } from "@/components/admin/CourseSessionFields";
@@ -379,6 +380,25 @@ export function ContentForm({ type, itemId }: Props) {
                 <option value="BOTH">Enquiry + online payment</option>
               </select>
             </Field>
+            <Field label="Page design">
+              <select
+                value={values.eventLayout}
+                onChange={(e) =>
+                  setValues((v) => ({ ...v, eventLayout: e.target.value === "ROYAL" ? "ROYAL" : "STANDARD" }))
+                }
+                className={inputClass}
+              >
+                <option value="STANDARD">Standard (title and description)</option>
+                <option value="ROYAL">Royal (animated, section by section)</option>
+              </select>
+            </Field>
+            {values.eventLayout === "ROYAL" ? (
+              <EventRoyalFields
+                value={values.eventRoyal}
+                onChange={(eventRoyal) => setValues((v) => ({ ...v, eventRoyal }))}
+                inputClass={inputClass}
+              />
+            ) : null}
           </>
         ) : null}
 
@@ -754,7 +774,8 @@ export function ContentForm({ type, itemId }: Props) {
           </>
         ) : null}
 
-        {isCourse && values.layoutTemplate === "SESSIONS" ? null : (
+        {(isCourse && values.layoutTemplate === "SESSIONS") ||
+        (type === "events" && values.eventLayout === "ROYAL") ? null : (
         <Field
           label={
             isCourse

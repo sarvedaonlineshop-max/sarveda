@@ -1,0 +1,222 @@
+.night {
+  position: relative;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 50% 108%, rgba(240, 150, 50, 0.55), transparent 60%),
+    linear-gradient(180deg, #1d0807 0%, #43120f 55%, #6e2a12 100%);
+  color: #fff8ec;
+}
+
+/* Gold hairline frame around the hero */
+.frame {
+  position: absolute;
+  inset: 14px;
+  border: 1px solid rgba(233, 214, 174, 0.28);
+  pointer-events: none;
+}
+.frame::after {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border: 1px solid rgba(233, 214, 174, 0.12);
+}
+
+/* Blurred copy of the event banner, so the colours follow the artwork */
+.backdrop {
+  position: absolute;
+  inset: -60px;
+  background-size: cover;
+  background-position: center bottom;
+  filter: blur(36px) saturate(1.15);
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.ripples {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+.ripples span {
+  position: absolute;
+  width: min(1100px, 190vw);
+  aspect-ratio: 1;
+  border: 1px solid rgba(233, 214, 174, 0.5);
+  border-radius: 50%;
+  translate: -50% -50%;
+  scale: 0.15;
+  opacity: 0;
+  animation: ripple 10s ease-out infinite;
+}
+
+.poster {
+  padding: 8px;
+  border: 1px solid rgba(233, 214, 174, 0.55);
+  border-radius: 16px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.45), 0 0 60px rgba(207, 164, 92, 0.25);
+  transition: translate 0.5s ease, box-shadow 0.5s ease;
+}
+.poster:hover {
+  translate: 0 -6px;
+  box-shadow: 0 38px 80px rgba(0, 0, 0, 0.5), 0 0 80px rgba(207, 164, 92, 0.4);
+}
+
+.mote {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 999px;
+  background: #e9d6ae;
+  box-shadow: 0 0 10px 2px rgba(233, 214, 174, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  animation: rise linear infinite;
+}
+
+.title {
+  background: linear-gradient(100deg, #cfa45c 0%, #f7ebcb 35%, #b98a3e 55%, #f7ebcb 75%, #cfa45c 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: sheen 9s linear infinite;
+}
+
+.card {
+  position: relative;
+  transition: translate 0.35s ease, box-shadow 0.35s ease, border-color 0.35s ease;
+}
+.card:hover {
+  translate: 0 -6px;
+  border-color: #b98a3e;
+  box-shadow: 0 18px 40px rgba(28, 53, 42, 0.16);
+}
+
+.artist {
+  border: 1px solid rgba(255, 217, 138, 0.55);
+  background: linear-gradient(170deg, #5a1a13 0%, #2c0c0a 100%);
+  box-shadow: 0 16px 36px rgba(60, 15, 10, 0.28);
+}
+
+.goldButton {
+  background: linear-gradient(100deg, #f2b43c 0%, #ffe29a 50%, #f2b43c 100%);
+  background-size: 200% auto;
+  color: #2c0c0a;
+  animation: sheen 5s linear infinite, glow 2.4s ease-in-out infinite;
+  transition: translate 0.25s ease;
+}
+.goldButton:hover {
+  translate: 0 -2px;
+}
+
+.floating {
+  position: fixed;
+  z-index: 55;
+  left: 1rem;
+  right: 4.75rem;
+  bottom: max(1.25rem, env(safe-area-inset-bottom));
+  display: flex;
+  min-height: 56px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  line-height: 1.2;
+}
+@media (min-width: 768px) {
+  .floating { display: none; }
+}
+
+/* Restyle the shared register button on this page only */
+.register :global(button.bg-stone-900) {
+  min-height: 60px;
+  background: #6e1d12;
+  color: #ffe7b0;
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.register :global(button.bg-stone-900:hover) {
+  background: #8a2a18;
+}
+.register :global(p) {
+  padding-top: 1.25rem; /* padding: the shared wrapper zeroes child margins */
+  text-align: center;
+  font-size: 0.875rem;
+}
+
+.photo {
+  overflow: hidden;
+  border: 1px solid rgba(185, 138, 62, 0.7);
+  outline: 1px solid rgba(185, 138, 62, 0.3);
+  outline-offset: 6px;
+  box-shadow: 0 20px 45px rgba(60, 15, 10, 0.22);
+}
+.photo img {
+  transition: scale 0.8s ease;
+}
+.photo:hover img {
+  scale: 1.06;
+}
+.arch {
+  border-radius: 999px 999px 18px 18px;
+}
+
+.crumbs :global(ol) {
+  justify-content: center;
+}
+.crumbs :global(a) {
+  color: #8a5a14;
+}
+.crumbs :global(li > span.font-medium) {
+  color: #4a1410;
+}
+
+/* The site-wide social bar, recoloured while this page is open */
+:global(body):has(.page) :global([aria-label="Social links and subscribe"] a),
+:global(body):has(.page) :global([aria-label="Social links and subscribe"] button[aria-haspopup]) {
+  color: #ffe7b0;
+}
+:global(body):has(.page) :global([aria-label="Social links and subscribe"] a:hover) {
+  color: #fff;
+}
+:global(body):has(.page) :global([aria-label="Social links and subscribe"] div.overflow-hidden) {
+  border-color: rgba(255, 217, 138, 0.55);
+  background: linear-gradient(170deg, #5a1a13 0%, #2c0c0a 100%);
+}
+:global(body):has(.page) :global([aria-label="Social links and subscribe"] button[aria-haspopup]) {
+  border-color: rgba(255, 217, 138, 0.3);
+  background: rgba(255, 217, 138, 0.1);
+}
+/* LinkedIn is a picture, so tint it to match the other icons */
+:global(body):has(.page) :global([aria-label="Social links and subscribe"] img) {
+  filter: brightness(0) invert(0.92) sepia(0.4);
+}
+
+/* No floating cart button on this page */
+:global(body):has(.page) :global(a[aria-label^="Open cart"].fixed) {
+  display: none;
+}
+
+@keyframes ripple {
+  0% { scale: 0.15; opacity: 0; }
+  20% { opacity: 0.45; }
+  100% { scale: 1; opacity: 0; }
+}
+@keyframes rise {
+  0% { translate: 0 0; opacity: 0; }
+  15% { opacity: 0.8; }
+  100% { translate: 18px -620px; opacity: 0; }
+}
+@keyframes glow {
+  0%, 100% { box-shadow: 0 6px 20px rgba(242, 180, 60, 0.35); }
+  50% { box-shadow: 0 8px 40px rgba(242, 180, 60, 0.75); }
+}
+@keyframes sheen {
+  to { background-position: -220% center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ripples span, .mote, .title, .goldButton { animation: none; }
+  .mote { display: none; }
+  .card, .goldButton, .poster { transition: none; }
+}
