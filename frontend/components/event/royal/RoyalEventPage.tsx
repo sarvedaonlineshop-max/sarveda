@@ -288,7 +288,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
               <a
                 key="a"
                 href="#register"
-                className={`${styles.goldButton} mt-10 inline-flex min-h-[60px] items-center justify-center rounded-full px-9 text-base font-bold uppercase tracking-[0.1em] sm:px-12`}
+                className={`${styles.goldButton} mt-10 hidden min-h-[60px] items-center justify-center rounded-full px-9 text-base font-bold uppercase tracking-[0.1em] md:inline-flex sm:px-12`}
               >
                 Reserve your place · {priceLabel}
               </a>
@@ -405,6 +405,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
               <p className="text-sm font-bold uppercase tracking-[0.2em] text-[#8a5a14]">Your invitation</p>
               <p className="mt-3 font-serif text-6xl font-bold lining-nums text-[#4a1410]">
                 {priceLabel}
+                {event.priceInPaise > 0 ? " only" : ""}
               </p>
               {event.priceInPaise > 0 ? <p className="mt-1 text-base text-brand-ink/80">per person</p> : null}
               {content.notes.length ? (

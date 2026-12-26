@@ -99,7 +99,12 @@ export function CourseEnrollActions({
       if (!prepRes.ok || !digitalOfferId) {
         throw new Error(prepJson.error || "prepare-checkout failed");
       }
-      await cartAddDigital(digitalOfferId, 1);
+      try {
+        await cartAddDigital(digitalOfferId, 1);
+      } catch (err) {
+        const message = err instanceof Error ? err.message : "";
+        if (!/limited to quantity 1/i.test(message)) throw err;
+      }
       router.push("/checkout");
     } catch {
       setError("Could not start checkout. Please try again or contact us.");

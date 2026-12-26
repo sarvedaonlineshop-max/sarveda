@@ -492,8 +492,11 @@ export async function addCartItem(
         cartId_digitalOfferId: { cartId, digitalOfferId: offer.id }
       }
     });
-    const nextQty = (existing?.quantity ?? 0) + quantity;
-    if (nextQty > 1) {
+    // Register / Pay again should continue to checkout when the seat is already in the cart.
+    if ((existing?.quantity ?? 0) >= 1) {
+      return;
+    }
+    if (quantity > 1) {
       const e = new Error("Digital items are limited to quantity 1") as Error & {
         statusCode: number;
         code: string;
