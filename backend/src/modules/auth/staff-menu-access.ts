@@ -33,6 +33,11 @@ export function staffSeesDashboard(email: string | null | undefined): boolean {
   return (DASHBOARD_ORDERS_DESK as readonly string[]).includes(norm(email));
 }
 
+/** Varun can manage events. Other limited menus stay without Events. */
+export function staffSeesEvents(email: string | null | undefined): boolean {
+  return norm(email) === "varun@sarveda.com";
+}
+
 export function staffMenuHome(email: string | null | undefined): string | null {
   switch (staffMenuKind(email)) {
     case "catalog":
@@ -83,15 +88,24 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
     under(path, "/admin/content/courses") ||
     under(path, "/admin/courses") ||
     (path === "/admin/content" && type === "courses");
+  const mentors =
+    under(path, "/admin/mentors") ||
+    under(path, "/admin/content/mentors") ||
+    (path === "/admin/content" && type === "mentors");
+  const events =
+    staffSeesEvents(email) &&
+    (under(path, "/admin/content/events") || (path === "/admin/content" && type === "events"));
   const products = under(path, "/admin/products");
   const tasks = under(path, "/admin/tasks");
   const profile = under(path, "/admin/profile");
 
-  if (kind === "catalog") return courses || products || tasks || profile;
+  if (kind === "catalog") return courses || mentors || products || tasks || profile;
   const dashboard = staffSeesDashboard(email) && path === "/admin";
   return (
     dashboard ||
     courses ||
+    mentors ||
+    events ||
     products ||
     tasks ||
     profile ||
@@ -134,11 +148,20 @@ function productApi(method: string, path: string): boolean {
 
 function courseApi(method: string, path: string): boolean {
   if (under(path, "/api/admin/content/courses")) return true;
-  // Course editors pick facilitators from the mentor list. Read only.
-  if (method === "GET" && under(path, "/api/admin/content/mentors")) return true;
   if (method === "POST" && path === "/api/admin/courses/seo-suggest") return true;
   if (method === "POST" && path === "/api/admin/media/upload") return true;
   return false;
+}
+
+/** Anyone with course access can list, add, and edit mentors. */
+function mentorApi(method: string, path: string): boolean {
+  if (under(path, "/api/admin/content/mentors")) return true;
+  if (method === "POST" && path === "/api/admin/mentors/seo-suggest") return true;
+  return false;
+}
+
+function eventApi(email: string | null | undefined, path: string): boolean {
+  return staffSeesEvents(email) && under(path, "/api/admin/content/events");
 }
 
 /** API gate. Unlisted staff are allowed through. */
@@ -167,7 +190,9 @@ export function staffAdminRequestAllowed(email: string | null | undefined, metho
     return false;
   }
 
-  if (productApi(verb, path) || courseApi(verb, path)) return true;
+  if (productApi(verb, path) || courseApi(verb, path) || mentorApi(verb, path) || eventApi(email, path)) {
+    return true;
+  }
   if (kind === "orders-desk") {
     if (under(path, "/api/admin/orders")) return true;
     if (under(path, "/api/admin/inventory")) return true;

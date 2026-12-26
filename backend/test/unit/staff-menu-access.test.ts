@@ -24,8 +24,14 @@ describe("staff menus", () => {
     expect(staffAdminRequestAllowed("prakash@sarveda.com", "POST", "/api/complaints/auth/from-admin")).toBe(true);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/complaints/admin/whitelist")).toBe(false);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/admin/content/courses")).toBe(true);
+    expect(staffAllowsPage("prakash@sarveda.com", "/admin/mentors")).toBe(true);
+    expect(staffAllowsPage("prakash@sarveda.com", "/admin/content", "?type=mentors")).toBe(true);
+    expect(staffAllowsPage("prakash@sarveda.com", "/admin/content/mentors/new")).toBe(true);
     expect(staffAdminRequestAllowed("prakash@sarveda.com", "GET", "/api/admin/content/mentors")).toBe(true);
-    expect(staffAdminRequestAllowed("prakash@sarveda.com", "POST", "/api/admin/content/mentors")).toBe(false);
+    expect(staffAdminRequestAllowed("prakash@sarveda.com", "POST", "/api/admin/content/mentors")).toBe(true);
+    expect(staffAdminRequestAllowed("prakash@sarveda.com", "PATCH", "/api/admin/content/mentors/mentor-1")).toBe(true);
+    expect(staffAdminRequestAllowed("prakash@sarveda.com", "POST", "/api/admin/mentors/seo-suggest")).toBe(true);
+    expect(staffAllowsPage("prakash@sarveda.com", "/admin/content", "?type=events")).toBe(false);
     expect(staffAdminRequestAllowed("riya@sarveda.com", "GET", "/api/admin/orders")).toBe(false);
   });
 
@@ -34,6 +40,17 @@ describe("staff menus", () => {
     expect(staffAllowsPage("santhosh@sarveda.com", "/admin/content", "?type=courses")).toBe(true);
     expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/content/courses")).toBe(true);
     expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/content/mentors")).toBe(true);
+    expect(staffAdminRequestAllowed("santhosh@sarveda.com", "POST", "/api/admin/content/mentors")).toBe(true);
+    expect(staffAllowsPage("santhosh@sarveda.com", "/admin/content", "?type=mentors")).toBe(true);
+    expect(staffAllowsPage("santhosh@sarveda.com", "/admin/content", "?type=events")).toBe(false);
+    expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/content/events")).toBe(false);
+    expect(staffAllowsPage("varun@sarveda.com", "/admin/content", "?type=events")).toBe(true);
+    expect(staffAllowsPage("varun@sarveda.com", "/admin/content/events/new")).toBe(true);
+    expect(staffAdminRequestAllowed("varun@sarveda.com", "GET", "/api/admin/content/events")).toBe(true);
+    expect(staffAdminRequestAllowed("varun@sarveda.com", "POST", "/api/admin/content/events")).toBe(true);
+    expect(staffAdminRequestAllowed("varun@sarveda.com", "PATCH", "/api/admin/content/events/event-1")).toBe(true);
+    expect(staffAllowsPage("amit@sarveda.com", "/admin/content", "?type=events")).toBe(false);
+    expect(staffAdminRequestAllowed("amit@sarveda.com", "GET", "/api/admin/content/events")).toBe(false);
     expect(staffAllowsPage("varun@sarveda.com", "/admin/inventory")).toBe(true);
     expect(staffAllowsPage("varun@sarveda.com", "/admin")).toBe(true);
     expect(staffAllowsPage("amit@sarveda.com", "/admin")).toBe(true);

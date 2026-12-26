@@ -41,7 +41,7 @@ import { useAdminUser, useIsSuperAdmin } from "@/components/admin/AdminUserConte
 import { deskOnlyAdminHome, isDeskOnlyAdmin } from "@/lib/desk-only-access";
 import { isReportsOnlyAdmin, reportsOnlyAdminHome } from "@/lib/reports-only-access";
 import { canSeeGeneralPurchaseOrders } from "@/lib/purchases-api";
-import { staffMenuHome, staffMenuKind, staffSeesDashboard } from "@/lib/staff-menu-access";
+import { staffMenuHome, staffMenuKind, staffSeesDashboard, staffSeesEvents } from "@/lib/staff-menu-access";
 import { adminTheme as t } from "@/lib/admin-theme";
 import {
   applySidebarHover,
@@ -163,24 +163,40 @@ function NavLink({
       activePath.startsWith("/admin/courses/");
   }
 
-  // Hub "Contents" — active for CMS types except courses/events (those have their own nav).
+  if (item.href === "/admin/mentors") {
+    isActive =
+      Boolean(pendingHref?.includes("type=mentors")) ||
+      pendingHref === "/admin/mentors" ||
+      Boolean(pendingHref?.startsWith("/admin/mentors")) ||
+      (activePath === "/admin/content" && contentType === "mentors") ||
+      activePath.startsWith("/admin/content/mentors") ||
+      activePath === "/admin/mentors" ||
+      activePath.startsWith("/admin/mentors/");
+  }
+
+  // Hub "Contents" — active for CMS types except courses/events/mentors (those have their own nav).
   if (item.href === "/admin/content") {
-    const isCourseOrEvent =
+    const isDedicatedContent =
       contentType === "courses" ||
       contentType === "events" ||
+      contentType === "mentors" ||
       activePath.startsWith("/admin/content/courses") ||
       activePath.startsWith("/admin/content/events") ||
+      activePath.startsWith("/admin/content/mentors") ||
       Boolean(pendingHref?.includes("type=courses")) ||
-      Boolean(pendingHref?.includes("type=events"));
+      Boolean(pendingHref?.includes("type=events")) ||
+      Boolean(pendingHref?.includes("type=mentors"));
     isActive =
-      !isCourseOrEvent &&
+      !isDedicatedContent &&
       (Boolean(pendingHref?.startsWith("/admin/content") &&
         !pendingHref?.includes("type=courses") &&
-        !pendingHref?.includes("type=events")) ||
+        !pendingHref?.includes("type=events") &&
+        !pendingHref?.includes("type=mentors")) ||
         activePath === "/admin/content" ||
         (activePath.startsWith("/admin/content/") &&
           !activePath.startsWith("/admin/content/courses") &&
-          !activePath.startsWith("/admin/content/events")));
+          !activePath.startsWith("/admin/content/events") &&
+          !activePath.startsWith("/admin/content/mentors")));
   }
 
   return (
@@ -243,6 +259,8 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     const products = primaryNav.find((item) => item.href === "/admin/products");
     const inventory = primaryNav.find((item) => item.href === "/admin/inventory");
     const courses = primaryNav.find((item) => item.href.includes("type=courses"));
+    const events = primaryNav.find((item) => item.href.includes("type=events"));
+    const mentors = secondaryNav.find((item) => item.href === "/admin/mentors");
     return (
       <NavGroup label="Main Menu">
         {staffSeesDashboard(adminUser?.email) && primaryNav[0] ? (
@@ -263,6 +281,12 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         {menuKind === "orders-desk" ? <AdminTasksSidebarLink onNavigate={onNavigate} /> : null}
         {menuKind !== "ads" && courses ? (
           <NavLink item={courses} {...linkProps} contentType={contentType} />
+        ) : null}
+        {menuKind !== "ads" && mentors ? (
+          <NavLink item={mentors} {...linkProps} />
+        ) : null}
+        {staffSeesEvents(adminUser?.email) && events ? (
+          <NavLink item={events} {...linkProps} contentType={contentType} />
         ) : null}
         <AdminProfileSidebarLink onNavigate={onNavigate} />
         {menuKind === "orders-desk" && inventory ? (

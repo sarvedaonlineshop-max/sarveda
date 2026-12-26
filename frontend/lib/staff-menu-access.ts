@@ -33,6 +33,11 @@ export function staffSeesDashboard(email: string | null | undefined): boolean {
   return (DASHBOARD_ORDERS_DESK as readonly string[]).includes(norm(email));
 }
 
+/** Varun can manage events. Other limited menus stay without Events. */
+export function staffSeesEvents(email: string | null | undefined): boolean {
+  return norm(email) === "varun@sarveda.com";
+}
+
 export function staffMenuHome(email: string | null | undefined): string | null {
   switch (staffMenuKind(email)) {
     case "catalog":
@@ -83,15 +88,24 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
     under(path, "/admin/content/courses") ||
     under(path, "/admin/courses") ||
     (path === "/admin/content" && type === "courses");
+  const mentors =
+    under(path, "/admin/mentors") ||
+    under(path, "/admin/content/mentors") ||
+    (path === "/admin/content" && type === "mentors");
+  const events =
+    staffSeesEvents(email) &&
+    (under(path, "/admin/content/events") || (path === "/admin/content" && type === "events"));
   const products = under(path, "/admin/products");
   const tasks = under(path, "/admin/tasks");
   const profile = under(path, "/admin/profile");
 
-  if (kind === "catalog") return courses || products || tasks || profile;
+  if (kind === "catalog") return courses || mentors || products || tasks || profile;
   const dashboard = staffSeesDashboard(email) && path === "/admin";
   return (
     dashboard ||
     courses ||
+    mentors ||
+    events ||
     products ||
     tasks ||
     profile ||

@@ -151,10 +151,10 @@ function AdminContentList() {
 
   useAdminPageHeader(
     () => ({
-      title: type === "courses" || type === "events" ? ADMIN_CONTENT_LABELS[type] : "Contents",
-      icon: type === "courses" ? "📚" : type === "events" ? "🎉" : "📄",
+      title: type === "courses" || type === "events" || type === "mentors" ? ADMIN_CONTENT_LABELS[type] : "Contents",
+      icon: type === "courses" ? "📚" : type === "events" ? "🎉" : type === "mentors" ? "🧘" : "📄",
       subtitle:
-        type === "courses" || type === "events" ? (
+        type === "courses" || type === "events" || type === "mentors" ? (
           <>Manage {ADMIN_CONTENT_LABELS[type].toLowerCase()}.</>
         ) : (
           <>Pages, blog, and directory entries.</>
@@ -185,8 +185,8 @@ function AdminContentList() {
     [type]
   );
 
-  const hubTabs = type === "courses" || type === "events" ? ([type] as const) : ADMIN_CONTENT_HUB_TYPES;
-  const showHubPills = type !== "courses" && type !== "events";
+  const hubTabs = type === "courses" || type === "events" || type === "mentors" ? ([type] as const) : ADMIN_CONTENT_HUB_TYPES;
+  const showHubPills = type !== "courses" && type !== "events" && type !== "mentors";
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>

@@ -2938,7 +2938,7 @@ export const ADMIN_CONTENT_TYPES = [
 
 export type AdminContentType = (typeof ADMIN_CONTENT_TYPES)[number];
 
-/** CMS hub tabs — courses/events have their own sidebar entries. */
+/** CMS hub tabs — courses/events/mentors have their own sidebar entries. */
 export const ADMIN_CONTENT_HUB_TYPES = [
   "pages",
   "blog",
