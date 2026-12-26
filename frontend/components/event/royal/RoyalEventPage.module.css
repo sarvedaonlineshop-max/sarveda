@@ -125,7 +125,7 @@
 }
 
 /* Keep WhatsApp above the floating reserve bar on phones */
-:global(body.royal-reserve-visible) :global(a[aria-label="Chat on WhatsApp"]) {
+:global(body.royal-reserve-visible):has(.page) :global(a[aria-label="Chat on WhatsApp"]) {
   bottom: calc(5.75rem + env(safe-area-inset-bottom, 0px));
 }
 @media (min-width: 768px) {
