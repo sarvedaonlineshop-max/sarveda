@@ -1,5 +1,6 @@
 import { resolveMediaUrl } from "./media-cdn";
 import type { ProductDetail, ProductVariantDetail } from "./types";
+import { eventPublicHref } from "./event-public-path";
 import { absoluteUrl } from "./site";
 import { isVariantCustomerSellable } from "./variant-utils";
 
@@ -99,7 +100,7 @@ export function eventJsonLd(event: EventDetail) {
           "@type": "Offer",
           priceCurrency: "INR",
           price: (event.priceInPaise / 100).toFixed(2),
-          url: absoluteUrl(`/event/${event.slug}`),
+          url: absoluteUrl(eventPublicHref(event)),
           availability: "https://schema.org/InStock"
         }
       : undefined;
@@ -118,7 +119,7 @@ export function eventJsonLd(event: EventDetail) {
     location: event.venue
       ? { "@type": "Place", name: event.venue }
       : event.isOnline
-        ? { "@type": "VirtualLocation", url: event.zoomLink || absoluteUrl(`/event/${event.slug}`) }
+        ? { "@type": "VirtualLocation", url: event.zoomLink || absoluteUrl(eventPublicHref(event)) }
         : undefined,
     offers: offer
   };

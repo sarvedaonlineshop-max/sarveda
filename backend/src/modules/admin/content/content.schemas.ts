@@ -10,6 +10,7 @@ export const contentCreateSchema = z.object({
   name: optionalString,
   authorName: optionalString,
   slug: optionalString,
+  publicPath: nullableString,
   status: optionalString,
   content: nullableString,
   description: nullableString,

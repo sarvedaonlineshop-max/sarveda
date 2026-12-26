@@ -75,6 +75,7 @@ export type ContentFormValues = {
   eventRoyal: RoyalContent;
   title: string;
   slug: string;
+  publicPath: string;
   status: string;
   body: string;
   seoTitle: string;
@@ -115,6 +116,7 @@ export const emptyContentForm: ContentFormValues = {
   eventRoyal: emptyRoyalContent(),
   title: "",
   slug: "",
+  publicPath: "",
   status: "DRAFT",
   body: "",
   seoTitle: "",
@@ -186,6 +188,7 @@ export function itemToFormValues(type: AdminContentType, item: Record<string, un
     eventRoyal: royalContentOf(item.extra),
     title,
     slug: (item.slug as string) ?? "",
+    publicPath: (item.publicPath as string) ?? "",
     status,
     body,
     seoTitle: (item.seoTitle as string) ?? "",
@@ -470,6 +473,7 @@ export function formValuesToPayload(type: AdminContentType, values: ContentFormV
     base.isFree = values.courseIsFree || priceInPaise <= 0;
     base.priceInPaise = priceInPaise;
     base.priceUsdCents = priceUsdCents;
+    base.publicPath = values.publicPath.trim() || null;
     base.eventLayout = values.eventLayout;
     base.eventRoyal = cleanRoyalContent(values.eventRoyal);
     base.enrollmentMode = values.courseIsFree || priceInPaise <= 0 ? "ENQUIRY" : values.enrollmentMode;

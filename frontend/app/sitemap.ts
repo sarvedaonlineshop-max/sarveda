@@ -5,13 +5,14 @@ import {
   fetchCategorySlugs,
   fetchCmsPageSlugs,
   fetchCourseSlugs,
-  fetchEventSlugs,
+  fetchEvents,
   fetchMentors,
   fetchOffers,
   fetchProductSitemapEntries,
   fetchRetreats,
   fetchVaidyas
 } from "@/lib/api";
+import { eventPublicHref } from "@/lib/event-public-path";
 import { absoluteUrl, canonical, isProductionSite } from "@/lib/site";
 
 /** CMS/blog slugs that must never appear in the production sitemap. */
@@ -77,11 +78,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: canonical("/refunds"), lastModified: new Date(), changeFrequency: "yearly", priority: 0.4 }
   ];
 
-  const [products, categorySlugs, courseSlugs, eventSlugs, pageSlugs, blogSlugs, vaidyas, mentors, retreats, offers] = await Promise.all([
+  const [products, categorySlugs, courseSlugs, events, pageSlugs, blogSlugs, vaidyas, mentors, retreats, offers] = await Promise.all([
     fetchProductSitemapEntries({ next: { revalidate: 3600 } }),
     fetchCategorySlugs({ next: { revalidate: 3600 } }),
     fetchCourseSlugs({ next: { revalidate: 3600 } }),
-    fetchEventSlugs({ next: { revalidate: 3600 } }),
+    fetchEvents({ next: { revalidate: 3600 } }),
     fetchCmsPageSlugs({ next: { revalidate: 3600 } }),
     fetchBlogSlugs({ next: { revalidate: 3600 } }),
     fetchVaidyas({ next: { revalidate: 3600 } }),
@@ -111,8 +112,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.75
   }));
 
-  const eventRoutes: MetadataRoute.Sitemap = eventSlugs.map((slug) => ({
-    url: absoluteUrl(`/event/${slug}`),
+  const eventRoutes: MetadataRoute.Sitemap = events.map((event) => ({
+    url: absoluteUrl(eventPublicHref(event)),
     lastModified: now,
     changeFrequency: "weekly",
     priority: 0.7

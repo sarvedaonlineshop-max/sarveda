@@ -103,6 +103,8 @@ export type ContentCreateBody = {
   enrollmentMode?: string;
   checkoutVariantSku?: string | null;
   /** Events only: which public page design to use, and its content. */
+  /** Events only: optional root URL such as NewYear2027. Empty keeps /event/[slug]. */
+  publicPath?: string | null;
   eventLayout?: "STANDARD" | "ROYAL";
   eventRoyal?: {
     eyebrow: string;

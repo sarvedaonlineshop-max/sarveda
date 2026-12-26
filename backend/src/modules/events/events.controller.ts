@@ -1,7 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
 
 import {
+  getEventByPublicPath,
   getEventBySlug,
+  listEventPublicPaths,
   listEventSlugs,
   listPublishedEvents,
   prepareEventCheckoutVariant
@@ -51,6 +53,33 @@ export async function prepareEventCheckoutHandler(req: Request, res: Response, n
       return;
     }
     res.json({ success: true, data: prepared });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function getEventByPublicPathHandler(req: Request, res: Response, next: NextFunction) {
+  try {
+    const path = typeof req.params.path === "string" ? req.params.path : "";
+    if (!path) {
+      res.status(400).json({ success: false, error: "path required", code: "BAD_REQUEST" });
+      return;
+    }
+    const event = await getEventByPublicPath(path);
+    if (!event) {
+      res.status(404).json({ success: false, error: "Event not found", code: "NOT_FOUND" });
+      return;
+    }
+    res.json({ success: true, data: { event } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function eventPublicPathsHandler(_req: Request, res: Response, next: NextFunction) {
+  try {
+    const paths = await listEventPublicPaths();
+    res.json({ success: true, data: { paths } });
   } catch (err) {
     next(err);
   }

@@ -5,6 +5,7 @@ import { prisma } from "../../config/db";
 export type EventListItem = {
   id: string;
   slug: string;
+  publicPath: string | null;
   title: string;
   shortDescription: string | null;
   imageUrl: string | null;
@@ -34,6 +35,7 @@ export async function listPublishedEvents(): Promise<EventListItem[]> {
     select: {
       id: true,
       slug: true,
+      publicPath: true,
       title: true,
       shortDescription: true,
       imageUrl: true,
@@ -61,6 +63,7 @@ export async function getEventBySlug(slug: string): Promise<EventDetail | null> 
     select: {
       id: true,
       slug: true,
+      publicPath: true,
       title: true,
       shortDescription: true,
       description: true,
@@ -85,6 +88,51 @@ export async function getEventBySlug(slug: string): Promise<EventDetail | null> 
     startDate: row.startDate.toISOString(),
     endDate: row.endDate?.toISOString() ?? null
   };
+}
+
+export async function getEventByPublicPath(path: string): Promise<EventDetail | null> {
+  const row = await prisma.event.findFirst({
+    where: {
+      status: "PUBLISHED" as EventStatus,
+      publicPath: { equals: path, mode: "insensitive" }
+    },
+    select: {
+      id: true,
+      slug: true,
+      publicPath: true,
+      title: true,
+      shortDescription: true,
+      description: true,
+      imageUrl: true,
+      startDate: true,
+      endDate: true,
+      venue: true,
+      isOnline: true,
+      zoomLink: true,
+      priceInPaise: true,
+      priceUsdCents: true,
+      enrollmentMode: true,
+      checkoutVariantId: true,
+      seoTitle: true,
+      seoDescription: true,
+      extra: true
+    }
+  });
+  if (!row) return null;
+  return {
+    ...row,
+    startDate: row.startDate.toISOString(),
+    endDate: row.endDate?.toISOString() ?? null
+  };
+}
+
+export async function listEventPublicPaths(): Promise<string[]> {
+  const rows = await prisma.event.findMany({
+    where: { status: "PUBLISHED", publicPath: { not: null } },
+    select: { publicPath: true },
+    orderBy: { publicPath: "asc" }
+  });
+  return rows.map((r) => r.publicPath).filter((path): path is string => Boolean(path));
 }
 
 export async function listEventSlugs(): Promise<string[]> {

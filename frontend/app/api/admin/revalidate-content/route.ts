@@ -27,7 +27,7 @@ function backendBase(): string {
   return raw.replace(/\/$/, "");
 }
 
-function pathsFor(type: string, slug: string | null): string[] {
+function pathsFor(type: string, slug: string | null, publicPath?: string | null): string[] {
   const paths = new Set<string>();
   if (type === "courses") {
     paths.add("/courses");
@@ -37,6 +37,10 @@ function pathsFor(type: string, slug: string | null): string[] {
     paths.add("/events");
     paths.add("/");
     if (slug) paths.add(`/event/${slug}`);
+    const path = publicPath?.trim() ?? "";
+    if (path && /^[A-Za-z0-9][A-Za-z0-9-]{0,80}$/.test(path)) {
+      paths.add(`/${path}`);
+    }
   } else if (type === "mentors") {
     paths.add("/mentors");
     if (slug) paths.add(`/mentor/${slug}`);
@@ -134,7 +138,11 @@ export async function POST(req: Request) {
     );
   }
 
-  const paths = pathsFor(type, slug || null);
+  const publicPathRaw =
+    body && typeof body === "object" && "publicPath" in body
+      ? String((body as { publicPath?: unknown }).publicPath ?? "")
+      : "";
+  const paths = pathsFor(type, slug || null, publicPathRaw);
   for (const path of paths) {
     revalidatePath(path);
   }

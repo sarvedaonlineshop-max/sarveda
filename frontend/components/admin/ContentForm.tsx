@@ -118,11 +118,11 @@ export function ContentForm({ type, itemId }: Props) {
       const payload = formValuesToPayload(type, values);
       if (isNew) {
         const item = await createAdminContent(type, payload);
-        void revalidatePublicContent(type, String(item.slug ?? values.slug));
+        void revalidatePublicContent(type, String(item.slug ?? values.slug), values.publicPath);
         router.push(`/admin/content/${type}/${item.id as string}`);
       } else {
         await updateAdminContent(type, itemId!, payload);
-        void revalidatePublicContent(type, values.slug);
+        void revalidatePublicContent(type, values.slug, values.publicPath);
         setSaveOkOpen(true);
       }
     } catch (ex) {
@@ -204,7 +204,7 @@ export function ContentForm({ type, itemId }: Props) {
     setErr(null);
     try {
       await deleteAdminContent(type, itemId);
-      await revalidatePublicContent(type, values.slug);
+      await revalidatePublicContent(type, values.slug, values.publicPath);
       router.push(`/admin/content?type=${type}`);
     } catch (ex) {
       setErr(ex instanceof Error ? ex.message : "Delete failed");
@@ -272,6 +272,20 @@ export function ContentForm({ type, itemId }: Props) {
             className={fieldInput}
           />
         </Field>
+
+        {type === "events" ? (
+          <Field label="Public URL">
+            <input
+              value={values.publicPath}
+              onChange={(e) => setValues((v) => ({ ...v, publicPath: e.target.value }))}
+              placeholder="NewYear2027"
+              className={fieldInput}
+            />
+            <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+              Leave empty to keep /event/{values.slug || "slug"}. A value such as NewYear2027 makes the page sarveda.com/NewYear2027. The old event link redirects there.
+            </p>
+          </Field>
+        ) : null}
 
         <Field label="Status">
           <div className="flex items-center gap-2">

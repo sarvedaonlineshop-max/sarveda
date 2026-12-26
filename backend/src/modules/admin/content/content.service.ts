@@ -12,6 +12,10 @@ import { ensureCourseCheckoutVariant } from "../../../utils/course-checkout-prod
 import { ensureDigitalCheckoutOffer } from "../../../utils/digital-checkout-offer";
 import { stripSessionsFromHtml } from "../../../utils/course-sessions";
 import { mergeEventExtra } from "./eventLayout";
+import {
+  assertEventPublicPathAvailable,
+  normalizeEventPublicPath
+} from "../../events/event-public-path";
 import type {
   ContentCreateBody,
   ContentListResult,
@@ -790,10 +794,18 @@ export async function createContent(type: ContentType, body: ContentCreateBody) 
       const startDate = body.startDate ? new Date(body.startDate) : new Date();
       if (Number.isNaN(startDate.getTime())) throw httpError("Invalid startDate");
       const pricing = coursePricingFromBody(body);
+      let publicPath: string | null = null;
+      try {
+        publicPath = normalizeEventPublicPath(body.publicPath);
+        if (publicPath) await assertEventPublicPathAvailable(publicPath);
+      } catch (err) {
+        throw httpError(err instanceof Error ? err.message : "Invalid public URL");
+      }
       const item = await prisma.event.create({
         data: {
           title,
           slug,
+          publicPath,
           description: body.description ?? body.content ?? null,
           shortDescription: body.shortDescription ?? null,
           startDate,
@@ -1049,10 +1061,20 @@ export async function updateContent(type: ContentType, id: string, body: Content
               enrollmentMode: body.enrollmentMode ?? (raw.enrollmentMode as string)
             })
           : null;
+      let publicPath = (raw.publicPath as string | null) ?? null;
+      if (body.publicPath !== undefined) {
+        try {
+          publicPath = normalizeEventPublicPath(body.publicPath);
+          if (publicPath) await assertEventPublicPathAvailable(publicPath, id);
+        } catch (err) {
+          throw httpError(err instanceof Error ? err.message : "Invalid public URL");
+        }
+      }
       const data: Prisma.EventUpdateInput = {
         extra: mergeEventExtra(raw.extra, body),
         title,
         slug,
+        publicPath,
         description:
           body.description !== undefined
             ? body.description

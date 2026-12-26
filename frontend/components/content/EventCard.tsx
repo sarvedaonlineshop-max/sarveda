@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 import type { EventListItem } from "@/lib/event-types";
+import { eventPublicHref } from "@/lib/event-public-path";
 import { eventCardTypeLabel, formatEventCardWhen } from "@/lib/content-meta";
 import { eventLayoutOf } from "@/lib/event-royal";
 import { coursePriceForZone } from "@/lib/course-price";
@@ -73,7 +74,7 @@ export function EventCard({ event, compact = false }: Props) {
     return (
       <Link
         ref={ref}
-        href={`/event/${event.slug}`}
+        href={eventPublicHref(event)}
         aria-label={`${event.title}. ${when.replace(/\n/g, ", ")}`}
         className={`group flex ${CONTENT_CARD_HEIGHT} w-full flex-col overflow-hidden rounded-xl bg-[#2c0c0a] shadow-card transition-shadow duration-300 hover:shadow-card-hover`}
         style={reveal}
@@ -102,7 +103,7 @@ export function EventCard({ event, compact = false }: Props) {
   return (
     <Link
       ref={ref}
-      href={`/event/${event.slug}`}
+      href={eventPublicHref(event)}
       className={`group flex ${CONTENT_CARD_HEIGHT} w-full flex-col overflow-hidden rounded-xl shadow-card transition-shadow duration-300 hover:shadow-card-hover`}
       style={reveal}
     >

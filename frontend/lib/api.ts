@@ -367,6 +367,27 @@ export async function fetchEventBySlug(slug: string, init?: RequestInit): Promis
   }
 }
 
+export async function fetchEventByPublicPath(path: string, init?: RequestInit): Promise<EventDetail | null> {
+  try {
+    const data = await fetchApi<{ event: EventDetail }>(
+      `/api/events/public/${encodeURIComponent(path)}`,
+      init
+    );
+    return data.event;
+  } catch {
+    return null;
+  }
+}
+
+export async function fetchEventPublicPaths(init?: RequestInit): Promise<string[]> {
+  try {
+    const data = await fetchApi<{ paths: string[] }>("/api/events/sitemap/public-paths", init);
+    return data.paths;
+  } catch {
+    return [];
+  }
+}
+
 export async function fetchEventSlugs(init?: RequestInit): Promise<string[]> {
   try {
     const data = await fetchApi<{ slugs: string[] }>("/api/events/sitemap/slugs", init);

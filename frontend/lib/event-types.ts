@@ -3,6 +3,7 @@ import type { EnrollmentMode } from "./enrollable";
 export type EventListItem = {
   id: string;
   slug: string;
+  publicPath?: string | null;
   title: string;
   shortDescription: string | null;
   imageUrl: string | null;

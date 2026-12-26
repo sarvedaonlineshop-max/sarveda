@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { ContentHeroBanner } from "@/components/content/ContentHeroBanner";
 import { InsightArticleExtras } from "@/components/content/InsightArticleExtras";
@@ -9,6 +9,7 @@ import { Breadcrumbs } from "@/components/product/Breadcrumbs";
 import { ProductRichText } from "@/components/product/ProductRichText";
 import { CorporateProgramPage } from "@/components/cms/CorporateProgramPage";
 import { CorporateWellnessPage } from "@/components/cms/CorporateWellnessPage";
+import { EventDetailView, eventDetailMetadata } from "@/components/event/EventDetailView";
 import { getCorporateProgramPage, isCorporateProgramSlug } from "@/lib/corporate-program-pages-data";
 import { JsonLd } from "@/components/seo/JsonLd";
 import type { BlogDetail } from "@/lib/blog-types";
@@ -19,6 +20,8 @@ import {
   fetchBlogSlugs,
   fetchCmsPageBySlug,
   fetchCmsPageSlugs,
+  fetchEventByPublicPath,
+  fetchEventPublicPaths,
   skipBuildTimeStaticParams
 } from "@/lib/api";
 import { reservedAppSlugs } from "@/lib/reserved-app-slugs";
@@ -31,12 +34,15 @@ export const revalidate = 300;
 
 export async function generateStaticParams() {
   if (skipBuildTimeStaticParams()) return [];
-  const [cmsSlugs, blogSlugs] = await Promise.all([
+  const [cmsSlugs, blogSlugs, eventPaths] = await Promise.all([
     fetchCmsPageSlugs({ next: { revalidate: 3600 } }),
-    fetchBlogSlugs({ next: { revalidate: 3600 } })
+    fetchBlogSlugs({ next: { revalidate: 3600 } }),
+    fetchEventPublicPaths({ next: { revalidate: 3600 } })
   ]);
   const reserved = reservedAppSlugs();
-  const slugs = Array.from(new Set([...cmsSlugs, ...blogSlugs])).filter((slug) => !reserved.has(slug));
+  const slugs = Array.from(new Set([...cmsSlugs, ...blogSlugs, ...eventPaths])).filter(
+    (slug) => !reserved.has(slug)
+  );
   return slugs.map((slug) => ({ slug }));
 }
 
@@ -108,6 +114,8 @@ async function resolveContent(slug: string): Promise<{ page: ContentPage; cmsPag
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const event = await fetchEventByPublicPath(params.slug, { next: { revalidate: 300 } });
+  if (event) return eventDetailMetadata(event);
   const program = getCorporateProgramPage(params.slug);
   const resolved = await resolveContent(params.slug);
   if (!resolved && program) {
@@ -151,6 +159,11 @@ function formatPublishedDate(iso: string): string {
 }
 
 export default async function SlugContentPage({ params }: Props) {
+  const event = await fetchEventByPublicPath(params.slug, { next: { revalidate: 300 } });
+  if (event?.publicPath) {
+    if (event.publicPath !== params.slug) redirect(`/${event.publicPath}`);
+    return <EventDetailView event={event} />;
+  }
   const programData = getCorporateProgramPage(params.slug);
   const resolved = await resolveContent(params.slug);
   if (!resolved && !programData) notFound();

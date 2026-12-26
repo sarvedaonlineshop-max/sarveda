@@ -2263,6 +2263,8 @@ model Enrollment {
 model Event {
   id                String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   slug              String               @unique
+  /// Optional root URL, e.g. NewYear2027 → /NewYear2027. Empty uses /event/[slug].
+  publicPath        String?              @unique
   title             String
   description       String?
   shortDescription  String?
