@@ -41,13 +41,12 @@ function formatWhen(start: string, end: string | null): string {
     month: "long",
     year: "numeric",
     hour: "numeric",
-    minute: "2-digit",
-    timeZone: "Asia/Kolkata"
+    minute: "2-digit"
   };
   let text = s.toLocaleString("en-IN", opts);
   if (end) {
     const e = new Date(end);
-    text += ` – ${e.toLocaleString("en-IN", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kolkata" })}`;
+    text += ` – ${e.toLocaleString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
   }
   return text;
 }
