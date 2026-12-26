@@ -7,8 +7,9 @@ import { useEffect, useRef } from "react";
 import type { EventListItem } from "@/lib/event-types";
 import { eventCardTypeLabel, formatEventCardWhen } from "@/lib/content-meta";
 import { eventLayoutOf } from "@/lib/event-royal";
+import { coursePriceForZone } from "@/lib/course-price";
+import { usePricingZone } from "@/hooks/usePricingZone";
 import { resolveMediaUrl } from "@/lib/media-cdn";
-import { formatINRFromPaise } from "@/lib/money";
 
 import {
   CONTENT_CARD_HEIGHT,
@@ -40,6 +41,7 @@ export function EventCard({ event, compact = false }: Props) {
   const explanation = plainText(event.shortDescription);
   const when = formatEventCardWhen(event);
   const imageSrc = resolveMediaUrl(event.imageUrl);
+  const priceLabel = coursePriceForZone(event, usePricingZone()).amountLabel;
   const ref = useRef<HTMLAnchorElement>(null);
 
   useEffect(() => {
@@ -87,7 +89,7 @@ export function EventCard({ event, compact = false }: Props) {
         </div>
         <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#ffd98a]/30 px-4 py-3 sm:px-5">
           <p className="text-lg font-bold tabular-nums text-[#ffe7b0]">
-            {event.priceInPaise <= 0 ? "Free" : formatINRFromPaise(event.priceInPaise)}
+            {priceLabel}
           </p>
           <span className="inline-flex min-h-[40px] items-center rounded-full bg-[#f2b43c] px-6 text-sm font-bold uppercase tracking-wide text-[#2c0c0a] transition-colors group-hover:bg-[#ffd36e]">
             Explore
@@ -163,7 +165,7 @@ export function EventCard({ event, compact = false }: Props) {
 
         <div className="flex shrink-0 items-end justify-between gap-3 border-t border-white/15 px-4 pb-4 pt-3 sm:px-5">
           <p className="text-sm font-semibold tabular-nums text-white/95">
-            {event.priceInPaise <= 0 ? "Free" : formatINRFromPaise(event.priceInPaise)}
+            {priceLabel}
           </p>
           <span className="inline-flex min-h-[40px] shrink-0 items-center justify-center rounded-sm bg-[#e87e04] px-5 text-sm font-medium uppercase tracking-wide text-white transition-colors group-hover:bg-[#d47103]">
             Explore

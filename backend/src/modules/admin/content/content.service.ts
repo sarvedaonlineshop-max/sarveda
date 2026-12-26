@@ -180,6 +180,7 @@ async function syncEventCheckoutOffer(event: {
   title: string;
   imageUrl: string | null;
   priceInPaise: number;
+  priceUsdCents: number | null;
   enrollmentMode: CourseEnrollmentMode;
 }) {
   if (event.enrollmentMode === "ENQUIRY" || event.priceInPaise <= 0) return;
@@ -189,7 +190,7 @@ async function syncEventCheckoutOffer(event: {
     eventId: event.id,
     title: event.title,
     priceInPaise: event.priceInPaise,
-    priceUsdCents: null,
+    priceUsdCents: event.priceUsdCents,
     imageUrl: event.imageUrl,
     skuPrefix: "EVENT",
     materializeVariant: false
@@ -800,6 +801,7 @@ export async function createContent(type: ContentType, body: ContentCreateBody) 
           venue: body.venue?.trim() || null,
           imageUrl: body.imageUrl ?? null,
           priceInPaise: pricing.priceInPaise,
+          priceUsdCents: pricing.priceUsdCents,
           enrollmentMode: pricing.enrollmentMode,
           status: normalizeEventStatus(body.status),
           seoTitle: body.seoTitle ?? null,
@@ -1032,6 +1034,7 @@ export async function updateContent(type: ContentType, id: string, body: Content
       const pricing =
         body.isFree !== undefined ||
         body.priceInPaise !== undefined ||
+        body.priceUsdCents !== undefined ||
         body.enrollmentMode !== undefined
           ? coursePricingFromBody({
               isFree: body.isFree ?? ((raw.priceInPaise as number) <= 0),
@@ -1039,6 +1042,10 @@ export async function updateContent(type: ContentType, id: string, body: Content
                 body.priceInPaise !== undefined
                   ? body.priceInPaise
                   : (raw.priceInPaise as number),
+              priceUsdCents:
+                body.priceUsdCents !== undefined
+                  ? body.priceUsdCents
+                  : (raw.priceUsdCents as number | null),
               enrollmentMode: body.enrollmentMode ?? (raw.enrollmentMode as string)
             })
           : null;
@@ -1068,6 +1075,7 @@ export async function updateContent(type: ContentType, id: string, body: Content
         ...(pricing
           ? {
               priceInPaise: pricing.priceInPaise,
+              priceUsdCents: pricing.priceUsdCents,
               enrollmentMode: pricing.enrollmentMode
             }
           : {})

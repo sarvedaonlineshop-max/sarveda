@@ -13,6 +13,7 @@ export type EventListItem = {
   venue: string | null;
   isOnline: boolean;
   priceInPaise: number;
+  priceUsdCents: number | null;
   enrollmentMode: CourseEnrollmentMode;
   checkoutVariantId: string | null;
   extra: unknown;
@@ -41,6 +42,7 @@ export async function listPublishedEvents(): Promise<EventListItem[]> {
       venue: true,
       isOnline: true,
       priceInPaise: true,
+      priceUsdCents: true,
       enrollmentMode: true,
       checkoutVariantId: true,
       extra: true
@@ -69,6 +71,7 @@ export async function getEventBySlug(slug: string): Promise<EventDetail | null> 
       isOnline: true,
       zoomLink: true,
       priceInPaise: true,
+      priceUsdCents: true,
       enrollmentMode: true,
       checkoutVariantId: true,
       seoTitle: true,
@@ -106,6 +109,7 @@ export async function prepareEventCheckoutVariant(
       title: true,
       imageUrl: true,
       priceInPaise: true,
+      priceUsdCents: true,
       enrollmentMode: true
     }
   });
@@ -121,7 +125,7 @@ export async function prepareEventCheckoutVariant(
     eventId: event.id,
     title: event.title,
     priceInPaise: event.priceInPaise,
-    priceUsdCents: null,
+    priceUsdCents: event.priceUsdCents,
     imageUrl: event.imageUrl,
     skuPrefix: "EVENT",
     materializeVariant: false

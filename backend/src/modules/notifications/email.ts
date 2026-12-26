@@ -889,6 +889,100 @@ export async function sendWelcomeEmail(email: string, name: string): Promise<voi
   await sendMail(email, "Welcome to Sarveda — your account is ready", html, text);
 }
 
+/** Immediate participant email after a paid event registration. */
+export async function sendEventRegistrationEmail(orderId: string): Promise<void> {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, deletedAt: null },
+    include: {
+      items: {
+        orderBy: { nameSnapshot: "asc" },
+        include: {
+          digitalOffer: {
+            select: {
+              kind: true,
+              event: { select: { title: true, startDate: true, venue: true, slug: true } }
+            }
+          }
+        }
+      },
+      addresses: { take: 2 }
+    }
+  });
+  if (!order) return;
+
+  const eventItem = order.items.find(
+    (item) => item.digitalOffer?.kind === "EVENT" || item.skuSnapshot.startsWith("EVENT-")
+  );
+  const event = eventItem?.digitalOffer?.event ?? null;
+  const eventTitle = event?.title || eventItem?.nameSnapshot || "Sarveda event";
+  const when = event?.startDate
+    ? event.startDate.toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit"
+      })
+    : null;
+  const venue = event?.venue?.trim() || null;
+  const total = formatOrderTotal(order.grandTotalInPaise, order.currency);
+  const firstName = customerFirstName(order);
+  const eventUrl = event?.slug ? `${siteBaseUrl()}/event/${event.slug}` : `${siteBaseUrl()}/events`;
+  const greeting = `Dear ${escapeHtml(firstName)},`;
+  const lines = [
+    `Your registration for <strong>${escapeHtml(eventTitle)}</strong> is confirmed.`,
+    when ? `When: ${escapeHtml(when)} IST` : "",
+    venue ? `Where: ${escapeHtml(venue)}` : "",
+    `Amount paid: <strong>${escapeHtml(total)}</strong>`,
+    `Registration reference: <strong>${escapeHtml(order.orderNumber)}</strong>`,
+    "We look forward to seeing you. If you have any questions, reply to this email or message us on WhatsApp."
+  ].filter(Boolean);
+
+  const html = buildHtml("", lines, {
+    banner: "Registration confirmed",
+    greeting,
+    intro: "Warm greetings from Sarveda.",
+    meta: `Reference: ${escapeHtml(order.orderNumber)}`,
+    ctas: [{ href: eventUrl, label: "View event" }]
+  });
+  const text = [
+    `Dear ${firstName},`,
+    `Your registration for ${eventTitle} is confirmed.`,
+    when ? `When: ${when} IST` : "",
+    venue ? `Where: ${venue}` : "",
+    `Amount paid: ${total}`,
+    `Registration reference: ${order.orderNumber}`,
+    eventUrl
+  ]
+    .filter(Boolean)
+    .join("\n\n");
+
+  try {
+    await sendMailWithRetry(
+      order.email,
+      `Registration confirmed — ${eventTitle}`,
+      html,
+      text
+    );
+    logger.info("event_registration_email_sent", { orderId, email: order.email });
+  } catch (err) {
+    logger.error("event_registration_email_failed", { orderId, err });
+  }
+}
+
+export function notifyEventRegistration(orderId: string): void {
+  void sendEventRegistrationEmail(orderId);
+  void import("./whatsapp")
+    .then(({ notifyOrderWhatsApp }) => {
+      notifyOrderWhatsApp(orderId, "order_confirmed");
+    })
+    .catch((err) => {
+      logger.error("whatsapp_import_failed", { orderId, event: "event_registration", err });
+    });
+}
+
 export function notifyOrderEmail(
   orderId: string,
   event: OrderEmailEvent,

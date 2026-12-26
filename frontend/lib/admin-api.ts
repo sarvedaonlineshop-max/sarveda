@@ -754,6 +754,7 @@ export function fetchAdminInventoryStockRevisions(params?: {
 
 export type CourseEnrollmentRow = {
   id: string;
+  kind?: "course" | "event";
   status: string;
   enrolledAt: string;
   user: { id: string; email: string; name: string | null; phone: string | null };
@@ -784,6 +785,7 @@ export type CourseEnrollmentFilterCourse = {
 export function fetchAdminCourseEnrollments(params: {
   q?: string;
   courseId?: string;
+  eventId?: string;
   status?: string;
   page?: number;
   limit?: number;
@@ -791,6 +793,7 @@ export function fetchAdminCourseEnrollments(params: {
   const search = new URLSearchParams();
   if (params.q) search.set("q", params.q);
   if (params.courseId) search.set("courseId", params.courseId);
+  if (params.eventId) search.set("eventId", params.eventId);
   if (params.status) search.set("status", params.status);
   if (params.page) search.set("page", String(params.page));
   if (params.limit) search.set("limit", String(params.limit));
@@ -799,9 +802,10 @@ export function fetchAdminCourseEnrollments(params: {
 }
 
 export function fetchAdminEnrollmentCourses() {
-  return adminFetch<{ courses: CourseEnrollmentFilterCourse[] }>("/api/admin/enrollments/courses").then(
-    (d) => d.courses
-  );
+  return adminFetch<{
+    courses: CourseEnrollmentFilterCourse[];
+    events?: CourseEnrollmentFilterCourse[];
+  }>("/api/admin/enrollments/courses");
 }
 
 export type LegacyOrderListItem = {

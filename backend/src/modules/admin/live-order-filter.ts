@@ -24,10 +24,10 @@ function liveOrderNumberExclusions(): Prisma.OrderWhereInput[] {
  * Post-cutover: only orders placed on/after the cutover instant.
  */
 /**
- * Orders whose every line is a course checkout. Mixed carts that also contain
- * a physical product are not course payments.
+ * Orders whose every line is a course or event checkout. Mixed carts that also
+ * contain a physical product stay shop orders.
  */
-export function coursePaymentOrderWhere(): Prisma.OrderWhereInput {
+export function digitalPaymentOrderWhere(): Prisma.OrderWhereInput {
   return {
     AND: [
       { items: { some: {} } },
@@ -35,8 +35,9 @@ export function coursePaymentOrderWhere(): Prisma.OrderWhereInput {
         items: {
           every: {
             OR: [
-              { digitalOffer: { is: { kind: "COURSE" } } },
-              { skuSnapshot: { startsWith: "COURSE-", mode: "insensitive" } }
+              { digitalOffer: { is: { kind: { in: ["COURSE", "EVENT"] } } } },
+              { skuSnapshot: { startsWith: "COURSE-", mode: "insensitive" } },
+              { skuSnapshot: { startsWith: "EVENT-", mode: "insensitive" } }
             ]
           }
         }
@@ -45,9 +46,14 @@ export function coursePaymentOrderWhere(): Prisma.OrderWhereInput {
   };
 }
 
-/** Course checkout is recorded as an order, but it is not a shop order. */
+/** @deprecated Use digitalPaymentOrderWhere — kept for existing call sites. */
+export function coursePaymentOrderWhere(): Prisma.OrderWhereInput {
+  return digitalPaymentOrderWhere();
+}
+
+/** Course and event checkouts are recorded as orders, but they are not shop orders. */
 export function excludeCoursePaymentOrders(): Prisma.OrderWhereInput {
-  return { NOT: coursePaymentOrderWhere() };
+  return { NOT: digitalPaymentOrderWhere() };
 }
 
 export function liveAdminOrderWhere(now = new Date()): Prisma.OrderWhereInput {

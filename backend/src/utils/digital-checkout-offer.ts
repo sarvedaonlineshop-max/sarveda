@@ -128,8 +128,8 @@ async function materializeVariantForOffer(
           productId: shell.id,
           mrpInPaise: opts.priceInPaise,
           saleInPaise: opts.priceInPaise,
-          saleUsdCents: opts.priceUsdCents ?? undefined,
-          mrpUsdCents: opts.priceUsdCents ?? undefined,
+          saleUsdCents: opts.priceUsdCents,
+          mrpUsdCents: opts.priceUsdCents,
           status: VariantStatus.ACTIVE,
           weightGrams: 0
         }
@@ -146,8 +146,8 @@ async function materializeVariantForOffer(
       sku: opts.sku,
       mrpInPaise: opts.priceInPaise,
       saleInPaise: opts.priceInPaise,
-      mrpUsdCents: opts.priceUsdCents ?? undefined,
-      saleUsdCents: opts.priceUsdCents ?? undefined,
+      mrpUsdCents: opts.priceUsdCents,
+      saleUsdCents: opts.priceUsdCents,
       isDefault: false,
       status: VariantStatus.ACTIVE,
       weightGrams: 0
@@ -156,8 +156,8 @@ async function materializeVariantForOffer(
       productId: shell.id,
       mrpInPaise: opts.priceInPaise,
       saleInPaise: opts.priceInPaise,
-      saleUsdCents: opts.priceUsdCents ?? undefined,
-      mrpUsdCents: opts.priceUsdCents ?? undefined,
+      saleUsdCents: opts.priceUsdCents,
+      mrpUsdCents: opts.priceUsdCents,
       status: VariantStatus.ACTIVE,
       weightGrams: 0
     }
@@ -194,8 +194,8 @@ export async function ensureDigitalCheckoutOffer(
         title: input.title,
         mrpInPaise: input.priceInPaise,
         saleInPaise: input.priceInPaise,
-        mrpUsdCents: input.priceUsdCents ?? undefined,
-        saleUsdCents: input.priceUsdCents ?? undefined,
+        mrpUsdCents: input.priceUsdCents,
+        saleUsdCents: input.priceUsdCents,
         imageUrl: input.imageUrl,
         sku
       }
@@ -224,8 +224,8 @@ export async function ensureDigitalCheckoutOffer(
       title: input.title,
       mrpInPaise: input.priceInPaise,
       saleInPaise: input.priceInPaise,
-      mrpUsdCents: input.priceUsdCents ?? undefined,
-      saleUsdCents: input.priceUsdCents ?? undefined,
+      mrpUsdCents: input.priceUsdCents,
+      saleUsdCents: input.priceUsdCents,
       taxClass: "gst-5",
       imageUrl: input.imageUrl
     }

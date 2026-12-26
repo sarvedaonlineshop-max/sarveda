@@ -18,6 +18,7 @@ export async function courseEnrollmentsList(req: Request, res: Response, next: N
     const page = Math.max(1, Number(req.query.page) || 1);
     const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 25));
     const courseId = String(req.query.courseId ?? "").trim() || undefined;
+    const eventId = String(req.query.eventId ?? "").trim() || undefined;
     const q = String(req.query.q ?? "").trim() || undefined;
     const status = parseStatus(req.query.status);
 
@@ -25,6 +26,7 @@ export async function courseEnrollmentsList(req: Request, res: Response, next: N
       page,
       limit,
       courseId,
+      eventId,
       q,
       status
     });
@@ -37,8 +39,8 @@ export async function courseEnrollmentsList(req: Request, res: Response, next: N
 
 export async function courseEnrollmentsCourses(req: Request, res: Response, next: NextFunction) {
   try {
-    const courses = await listCoursesForEnrollmentFilter();
-    res.json({ success: true, data: { courses } });
+    const { courses, events } = await listCoursesForEnrollmentFilter();
+    res.json({ success: true, data: { courses, events } });
   } catch (err) {
     next(err);
   }

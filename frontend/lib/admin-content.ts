@@ -244,6 +244,10 @@ export function itemToFormValues(type: AdminContentType, item: Record<string, un
         typeof item.priceInPaise === "number" && item.priceInPaise > 0
           ? String(item.priceInPaise / 100)
           : "",
+      priceUsd:
+        typeof item.priceUsdCents === "number" && item.priceUsdCents > 0
+          ? String(item.priceUsdCents / 100)
+          : "",
       enrollmentMode: (item.enrollmentMode as string) ?? "ENQUIRY"
     };
   }
@@ -455,6 +459,9 @@ export function formValuesToPayload(type: AdminContentType, values: ContentFormV
   } else if (type === "events") {
     const rupees = parseFloat(values.priceInr.replace(/,/g, "")) || 0;
     const priceInPaise = values.courseIsFree ? 0 : Math.round(Math.max(0, rupees) * 100);
+    const usd = parseFloat(values.priceUsd.replace(/,/g, ""));
+    const priceUsdCents =
+      !values.courseIsFree && Number.isFinite(usd) && usd > 0 ? Math.round(usd * 100) : null;
     base.title = values.title.trim();
     base.description = values.body.trim() || null;
     base.shortDescription = values.shortDescription.trim() || null;
@@ -462,6 +469,7 @@ export function formValuesToPayload(type: AdminContentType, values: ContentFormV
     base.venue = values.courseVenue.trim() || null;
     base.isFree = values.courseIsFree || priceInPaise <= 0;
     base.priceInPaise = priceInPaise;
+    base.priceUsdCents = priceUsdCents;
     base.eventLayout = values.eventLayout;
     base.eventRoyal = cleanRoyalContent(values.eventRoyal);
     base.enrollmentMode = values.courseIsFree || priceInPaise <= 0 ? "ENQUIRY" : values.enrollmentMode;

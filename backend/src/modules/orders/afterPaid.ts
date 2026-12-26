@@ -2,7 +2,7 @@ import { prisma } from "../../config/db";
 import { clearCartForOrder } from "../cart/cart.service";
 import { incrementCouponUsageForOrder } from "../coupons/coupon.service";
 import { ensureOrderInvoicePdf } from "../invoices/invoice.service";
-import { notifyOrderEmail } from "../notifications/email";
+import { notifyEventRegistration, notifyOrderEmail } from "../notifications/email";
 import { onOrderEnteredProcessing } from "../shipping/orderLifecycle";
 import { logger } from "../../config/logger";
 import { isDigitalSku } from "../../utils/digitalCart";
@@ -67,15 +67,44 @@ export async function afterOrderPaid(orderId: string): Promise<void> {
     return;
   }
 
-  notifyAdminsNewOrder(orderId);
-  void import("../crm/order-desk.service")
-    .then((mod) => mod.notifyOrderConfirmed(orderId))
-    .catch((err) => logger.error("warehouse_order_notify_failed", { orderId, err }));
+  const paidOrder = await prisma.order.findFirst({
+    where: { id: orderId, deletedAt: null },
+    select: {
+      items: {
+        select: {
+          skuSnapshot: true,
+          digitalOffer: { select: { kind: true } }
+        }
+      }
+    }
+  });
+  const paidItems = paidOrder?.items ?? [];
+  const eventOnly =
+    paidItems.length > 0 &&
+    paidItems.every(
+      (item) => item.digitalOffer?.kind === "EVENT" || item.skuSnapshot.startsWith("EVENT-")
+    );
+  const digitalOnly =
+    paidItems.length > 0 &&
+    paidItems.every(
+      (item) => Boolean(item.digitalOffer) || isDigitalSku(item.skuSnapshot)
+    );
+
+  if (!digitalOnly) {
+    notifyAdminsNewOrder(orderId);
+    void import("../crm/order-desk.service")
+      .then((mod) => mod.notifyOrderConfirmed(orderId))
+      .catch((err) => logger.error("warehouse_order_notify_failed", { orderId, err }));
+  }
 
   void ensureOrderInvoicePdf(orderId).catch((err) => {
     logger.error("after_order_paid_invoice_failed", { orderId, err });
   });
-  notifyOrderEmail(orderId, "order_confirmed");
+  if (eventOnly) {
+    notifyEventRegistration(orderId);
+  } else {
+    notifyOrderEmail(orderId, "order_confirmed");
+  }
   await incrementCouponUsageForOrder(orderId);
   await clearCartForOrder(orderId);
   await fulfillDigitalPurchases(orderId);

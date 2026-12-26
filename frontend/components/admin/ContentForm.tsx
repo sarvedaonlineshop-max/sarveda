@@ -368,6 +368,25 @@ export function ContentForm({ type, itemId }: Props) {
                 className={inputClass}
               />
             </Field>
+            <Field label="Price (USD, for customers outside India)">
+              <input
+                type="text"
+                inputMode="decimal"
+                disabled={values.courseIsFree}
+                value={values.priceUsd}
+                onChange={(e) =>
+                  setValues((v) => ({
+                    ...v,
+                    priceUsd: sanitizeNonNegativeInput(e.target.value)
+                  }))
+                }
+                placeholder="e.g. 20"
+                className={inputClass}
+              />
+            </Field>
+            <p className="text-xs text-stone-500 dark:text-stone-400">
+              India pays the rupee price. Every other checkout country pays this dollar amount.
+            </p>
             <Field label="How can people join?">
               <select
                 value={values.enrollmentMode}

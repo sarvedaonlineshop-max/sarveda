@@ -11,6 +11,7 @@ export type EventListItem = {
   venue: string | null;
   isOnline: boolean;
   priceInPaise: number;
+  priceUsdCents?: number | null;
   enrollmentMode: EnrollmentMode;
   checkoutVariantId: string | null;
   extra?: Record<string, unknown> | null;

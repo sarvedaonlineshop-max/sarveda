@@ -77,17 +77,27 @@ function blurGold(e: React.FocusEvent<HTMLInputElement | HTMLSelectElement>) {
 export default function AdminEnrollmentsPage() {
   const [q, setQ] = useState("");
   const [search, setSearch] = useState("");
-  const [courseId, setCourseId] = useState("");
+  const [itemKey, setItemKey] = useState("");
   const [status, setStatus] = useState("ALL");
   const [page, setPage] = useState(1);
   const [data, setData] = useState<CourseEnrollmentsListData | null>(null);
   const [courses, setCourses] = useState<CourseEnrollmentFilterCourse[]>([]);
+  const [events, setEvents] = useState<CourseEnrollmentFilterCourse[]>([]);
   const [err, setErr] = useState<string | null>(null);
+
+  const courseId = itemKey.startsWith("course:") ? itemKey.slice(7) : "";
+  const eventId = itemKey.startsWith("event:") ? itemKey.slice(6) : "";
 
   useEffect(() => {
     void fetchAdminEnrollmentCourses()
-      .then(setCourses)
-      .catch(() => setCourses([]));
+      .then((d) => {
+        setCourses(d.courses);
+        setEvents(d.events ?? []);
+      })
+      .catch(() => {
+        setCourses([]);
+        setEvents([]);
+      });
   }, []);
 
   const load = useCallback(async () => {
@@ -96,6 +106,7 @@ export default function AdminEnrollmentsPage() {
       const res = await fetchAdminCourseEnrollments({
         q: search || undefined,
         courseId: courseId || undefined,
+        eventId: eventId || undefined,
         status: status || undefined,
         page,
         limit: 25
@@ -105,7 +116,7 @@ export default function AdminEnrollmentsPage() {
       setErr(e instanceof Error ? e.message : "Failed to load enrollments");
       setData(null);
     }
-  }, [search, courseId, status, page]);
+  }, [search, courseId, eventId, status, page]);
 
   useEffect(() => {
     void load();
@@ -119,9 +130,9 @@ export default function AdminEnrollmentsPage() {
 
   useAdminPageHeader(
     () => ({
-      title: "Course Enrollments",
+      title: "Enrollments",
       icon: "🎓",
-      subtitle: <>Course payments, including future checkouts. These do not appear in Orders.</>
+      subtitle: <>Course and event registrations. These do not appear in Orders or Shipments.</>
     }),
     []
   );
@@ -147,26 +158,32 @@ export default function AdminEnrollmentsPage() {
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, email, phone, course, order #"
+            placeholder="Search name, email, phone, course, event, order #"
             style={{ ...inputSt, flex: "1 1 220px", minWidth: "200px" }}
             onFocus={focusGold}
             onBlur={blurGold}
           />
           <select
-            value={courseId}
+            value={itemKey}
             onChange={(e) => {
-              setCourseId(e.target.value);
+              setItemKey(e.target.value);
               setPage(1);
             }}
             style={{ ...inputSt, flex: "1 1 200px", minWidth: "180px" }}
             onFocus={focusGold}
             onBlur={blurGold}
           >
-            <option value="">All courses</option>
+            <option value="">All courses and events</option>
             {courses.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.title}
+              <option key={`course:${c.id}`} value={`course:${c.id}`}>
+                Course · {c.title}
                 {c.enrollmentCount > 0 ? ` (${c.enrollmentCount})` : ""}
+              </option>
+            ))}
+            {events.map((ev) => (
+              <option key={`event:${ev.id}`} value={`event:${ev.id}`}>
+                Event · {ev.title}
+                {ev.enrollmentCount > 0 ? ` (${ev.enrollmentCount})` : ""}
               </option>
             ))}
           </select>
@@ -212,14 +229,16 @@ export default function AdminEnrollmentsPage() {
       {data ? (
         <>
           <p style={{ fontSize: "13px", color: "var(--admin-text-muted, #8a7060)", fontWeight: 500 }}>
-            {data.pagination.total.toLocaleString("en-IN")} course payment
+            {data.pagination.total.toLocaleString("en-IN")} registration
             {data.pagination.total === 1 ? "" : "s"}
-            {courseId ? (
+            {courseId || eventId ? (
               <>
                 {" "}
                 for{" "}
                 <strong style={{ color: "var(--admin-text, #2c2420)" }}>
-                  {courses.find((c) => c.id === courseId)?.title ?? "selected course"}
+                  {courseId
+                    ? courses.find((c) => c.id === courseId)?.title ?? "selected course"
+                    : events.find((ev) => ev.id === eventId)?.title ?? "selected event"}
                 </strong>
               </>
             ) : null}
@@ -236,9 +255,9 @@ export default function AdminEnrollmentsPage() {
               }}
             >
               <div style={{ fontSize: "48px", marginBottom: "12px" }}>🎓</div>
-              <p style={{ fontSize: "15px", fontWeight: 700, color: "var(--admin-text, #2c2420)" }}>No course payments found</p>
+              <p style={{ fontSize: "15px", fontWeight: 700, color: "var(--admin-text, #2c2420)" }}>No registrations found</p>
               <p style={{ color: "var(--admin-text-muted, #8a7060)", fontSize: "13px", marginTop: "8px" }}>
-                Paid and unpaid course checkouts are listed here. They are kept out of Orders.
+                Paid and unpaid course and event checkouts are listed here. They are kept out of Orders and Shipments.
               </p>
             </div>
           ) : (
@@ -246,7 +265,7 @@ export default function AdminEnrollmentsPage() {
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "920px" }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #f0ece6" }}>
-                    {["Student", "Course", "Enrolled", "Order", "Paid", "Status"].map((h) => (
+                    {["Participant", "Course / Event", "Registered", "Order", "Paid", "Status"].map((h) => (
                       <th key={h} style={thSt}>
                         {h}
                       </th>
@@ -281,7 +300,7 @@ export default function AdminEnrollmentsPage() {
                       </td>
                       <td style={tdSt}>
                         <Link
-                          href={`/course/${row.course.slug}`}
+                          href={row.kind === "event" ? `/event/${row.course.slug}` : `/course/${row.course.slug}`}
                           target="_blank"
                           rel="noopener noreferrer"
                           style={{ fontWeight: 600, color: "var(--admin-text, #2c2420)", textDecoration: "none" }}

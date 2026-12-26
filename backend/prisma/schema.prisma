@@ -2272,6 +2272,7 @@ model Event {
   isOnline          Boolean              @default(false)
   zoomLink          String?
   priceInPaise      Int                  @default(0)
+  priceUsdCents     Int?
   imageUrl          String?
   enrollmentMode    CourseEnrollmentMode @default(ENQUIRY)
   checkoutVariantId String?              @unique @db.Uuid

@@ -3,7 +3,7 @@ import type { Prisma, ShipmentStatus } from "@prisma/client";
 
 import { prisma } from "../../config/db";
 import { latestChatByOrderNumber } from "../crm/chat-for-order";
-import { liveAdminOrderWhere } from "./live-order-filter";
+import { excludeCoursePaymentOrders, liveAdminOrderWhere } from "./live-order-filter";
 
 type ShipmentBucket =
   | "all"
@@ -106,7 +106,7 @@ function parseFilters(req: Request): ListFilters {
 }
 
 function orderSearchParts(f: ListFilters): Prisma.OrderWhereInput[] {
-  const parts: Prisma.OrderWhereInput[] = [liveAdminOrderWhere(f.now)];
+  const parts: Prisma.OrderWhereInput[] = [liveAdminOrderWhere(f.now), excludeCoursePaymentOrders()];
 
   if (f.orderNumber) {
     parts.push({ orderNumber: { contains: f.orderNumber, mode: "insensitive" } });

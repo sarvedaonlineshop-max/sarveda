@@ -1,28 +1,29 @@
 import type { DigitalAccessStatus, Prisma } from "@prisma/client";
 
 import { prisma } from "../../config/db";
-import { coursePaymentOrderWhere } from "./live-order-filter";
+import { digitalPaymentOrderWhere } from "./live-order-filter";
 
 export type ListEnrollmentsParams = {
   page: number;
   limit: number;
   courseId?: string;
+  eventId?: string;
   q?: string;
   status?: DigitalAccessStatus | "ALL";
 };
 
-/** Course-only checkout orders. These are hidden from the shop Orders list. */
-function coursePaymentListWhere(): Prisma.OrderWhereInput {
+/** Course and event checkout orders. These are hidden from the shop Orders list. */
+function digitalPaymentListWhere(): Prisma.OrderWhereInput {
   return {
     deletedAt: null,
-    AND: [coursePaymentOrderWhere()]
+    AND: [digitalPaymentOrderWhere()]
   };
 }
 
 export async function listCourseEnrollments(params: ListEnrollmentsParams) {
-  const { page, limit, courseId, q } = params;
+  const { page, limit, courseId, eventId, q } = params;
   const skip = (page - 1) * limit;
-  const where: Prisma.OrderWhereInput = coursePaymentListWhere();
+  const where: Prisma.OrderWhereInput = digitalPaymentListWhere();
   const and: Prisma.OrderWhereInput[] = [];
 
   if (courseId) {
@@ -34,13 +35,32 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
     });
   }
 
+  if (eventId) {
+    and.push({
+      OR: [
+        { items: { some: { digitalOffer: { is: { eventId } } } } },
+        { bookings: { some: { eventId } } }
+      ]
+    });
+  }
+
   if (params.status === "ACTIVE") {
-    and.push({ enrollments: { some: { status: "ACTIVE" } } });
+    and.push({
+      OR: [
+        { enrollments: { some: { status: "ACTIVE" } } },
+        { bookings: { some: { status: "ACTIVE" } } }
+      ]
+    });
   } else if (params.status === "CANCELLED") {
     and.push({
       OR: [
         { enrollments: { some: { status: "CANCELLED" } } },
-        { enrollments: { none: {} }, status: { in: ["CANCELLED", "REFUNDED"] } }
+        { bookings: { some: { status: "CANCELLED" } } },
+        {
+          enrollments: { none: {} },
+          bookings: { none: {} },
+          status: { in: ["CANCELLED", "REFUNDED"] }
+        }
       ]
     });
   }
@@ -55,13 +75,26 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
         { customer: { name: { contains: trimmedQ, mode: "insensitive" } } },
         { customer: { email: { contains: trimmedQ, mode: "insensitive" } } },
         { items: { some: { nameSnapshot: { contains: trimmedQ, mode: "insensitive" } } } },
-        { items: { some: { digitalOffer: { is: { course: { title: { contains: trimmedQ, mode: "insensitive" } } } } } } }
+        {
+          items: {
+            some: {
+              digitalOffer: { is: { course: { title: { contains: trimmedQ, mode: "insensitive" } } } }
+            }
+          }
+        },
+        {
+          items: {
+            some: {
+              digitalOffer: { is: { event: { title: { contains: trimmedQ, mode: "insensitive" } } } }
+            }
+          }
+        }
       ]
     });
   }
 
   if (and.length) {
-    const base = coursePaymentListWhere();
+    const base = digitalPaymentListWhere();
     where.AND = [...(Array.isArray(base.AND) ? base.AND : []), ...and];
   }
 
@@ -94,12 +127,26 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
             course: { select: { id: true, slug: true, title: true } }
           }
         },
+        bookings: {
+          take: 1,
+          orderBy: { createdAt: "desc" },
+          select: {
+            id: true,
+            status: true,
+            createdAt: true,
+            event: { select: { id: true, slug: true, title: true } }
+          }
+        },
         items: {
           take: 1,
           select: {
             nameSnapshot: true,
             digitalOffer: {
-              select: { course: { select: { id: true, slug: true, title: true } } }
+              select: {
+                kind: true,
+                course: { select: { id: true, slug: true, title: true } },
+                event: { select: { id: true, slug: true, title: true } }
+              }
             }
           }
         }
@@ -110,12 +157,20 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
   return {
     items: rows.map((row) => {
       const enrollment = row.enrollments[0] ?? null;
-      const course = enrollment?.course ?? row.items[0]?.digitalOffer?.course ?? null;
+      const booking = row.bookings[0] ?? null;
+      const offer = row.items[0]?.digitalOffer ?? null;
+      const kind = booking || offer?.kind === "EVENT" ? "event" : "course";
+      const offering =
+        kind === "event"
+          ? booking?.event ?? offer?.event ?? null
+          : enrollment?.course ?? offer?.course ?? null;
       const person = row.customer;
+      const access = kind === "event" ? booking : enrollment;
       return {
-        id: enrollment?.id ?? row.id,
-        status: enrollment?.status ?? row.paymentStatus,
-        enrolledAt: (enrollment?.createdAt ?? row.placedAt ?? row.createdAt).toISOString(),
+        id: access?.id ?? row.id,
+        kind,
+        status: access?.status ?? row.paymentStatus,
+        enrolledAt: (access?.createdAt ?? row.placedAt ?? row.createdAt).toISOString(),
         user: {
           id: person?.id ?? row.id,
           email: person?.email ?? row.email,
@@ -123,9 +178,9 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
           phone: person?.phone ?? row.phone ?? null
         },
         course: {
-          id: course?.id ?? "",
-          slug: course?.slug ?? "",
-          title: course?.title ?? row.items[0]?.nameSnapshot ?? "Course"
+          id: offering?.id ?? "",
+          slug: offering?.slug ?? "",
+          title: offering?.title ?? row.items[0]?.nameSnapshot ?? (kind === "event" ? "Event" : "Course")
         },
         order: {
           id: row.id,
@@ -146,23 +201,44 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
   };
 }
 
-/** Course titles for admin filter dropdown (published + draft with enrollments). */
+/** Course and event titles for the admin enrollments filter. */
 export async function listCoursesForEnrollmentFilter() {
-  const courses = await prisma.course.findMany({
-    orderBy: { title: "asc" },
-    select: {
-      id: true,
-      slug: true,
-      title: true,
-      status: true,
-      _count: { select: { enrollments: true } }
-    }
-  });
-  return courses.map((c) => ({
-    id: c.id,
-    slug: c.slug,
-    title: c.title,
-    status: c.status,
-    enrollmentCount: c._count.enrollments
-  }));
+  const [courses, events] = await Promise.all([
+    prisma.course.findMany({
+      orderBy: { title: "asc" },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        status: true,
+        _count: { select: { enrollments: true } }
+      }
+    }),
+    prisma.event.findMany({
+      orderBy: { title: "asc" },
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        status: true,
+        _count: { select: { bookings: true } }
+      }
+    })
+  ]);
+  return {
+    courses: courses.map((c) => ({
+      id: c.id,
+      slug: c.slug,
+      title: c.title,
+      status: c.status,
+      enrollmentCount: c._count.enrollments
+    })),
+    events: events.map((e) => ({
+      id: e.id,
+      slug: e.slug,
+      title: e.title,
+      status: e.status,
+      enrollmentCount: e._count.bookings
+    }))
+  };
 }
