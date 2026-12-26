@@ -2,6 +2,13 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 import { ZONE_COOKIE, countryToZone, isValidZone } from "@/lib/currency";
+import {
+  canonicalPublicPath,
+  eventSlugFromPathname,
+  listCachedEventPublicPaths,
+  publicPathForEventSlug,
+  topLevelSegment
+} from "@/lib/event-public-redirect";
 import { detectCountryFromHeaders } from "@/lib/geo-zone";
 import { resolveNestedCategoryRedirect } from "@/lib/legacy-woo-category-url";
 import { resolveCoursePathToRedirect } from "@/lib/legacy-course-url";
@@ -318,6 +325,29 @@ export async function middleware(request: NextRequest) {
     if (redirectPath) {
       const target = new URL(redirectPath, publicOrigin(request));
       const redirect = NextResponse.redirect(target, 301);
+      ensurePricingZoneCookie(request, redirect);
+      return redirect;
+    }
+  }
+
+  // Event vanity URLs: /event/{slug} and wrong-case /newyear2027 → /NewYear2027.
+  // Page-level permanentRedirect can cache a 308 without Location; middleware sets it.
+  const eventSlug = eventSlugFromPathname(pathname);
+  if (eventSlug) {
+    const publicPath = await publicPathForEventSlug(eventSlug);
+    if (publicPath) {
+      const target = new URL(`/${publicPath}${request.nextUrl.search}`, publicOrigin(request));
+      const redirect = NextResponse.redirect(target, 308);
+      ensurePricingZoneCookie(request, redirect);
+      return redirect;
+    }
+  }
+  const vanitySegment = topLevelSegment(pathname);
+  if (vanitySegment) {
+    const canonical = canonicalPublicPath(vanitySegment, await listCachedEventPublicPaths());
+    if (canonical) {
+      const target = new URL(`/${canonical}${request.nextUrl.search}`, publicOrigin(request));
+      const redirect = NextResponse.redirect(target, 308);
       ensurePricingZoneCookie(request, redirect);
       return redirect;
     }
