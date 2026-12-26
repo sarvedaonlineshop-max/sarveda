@@ -4,12 +4,10 @@ import { notFound } from "next/navigation";
 
 import { ContentHeroBanner } from "@/components/content/ContentHeroBanner";
 import { CourseEnrollActions } from "@/components/course/CourseEnrollActions";
-import { CourseZonePrice } from "@/components/course/CourseZonePrice";
 import { Breadcrumbs } from "@/components/product/Breadcrumbs";
 import { ProductRichText } from "@/components/product/ProductRichText";
 import { JsonLd } from "@/components/seo/JsonLd";
 import { fetchEventBySlug, fetchEventSlugs, skipBuildTimeStaticParams } from "@/lib/api";
-import { eventTypeLabel } from "@/lib/content-meta";
 import { resolveMediaUrl } from "@/lib/media-cdn";
 import { breadcrumbJsonLd, eventJsonLd } from "@/lib/seo-product";
 import { htmlToPlainText } from "@/lib/sanitize-html";
@@ -31,24 +29,6 @@ function metaDescription(raw: string | null | undefined): string | undefined {
   const plain = htmlToPlainText(raw);
   if (!plain) return undefined;
   return plain.length > 160 ? `${plain.slice(0, 157)}…` : plain;
-}
-
-function formatWhen(start: string, end: string | null): string {
-  const s = new Date(start);
-  const opts: Intl.DateTimeFormatOptions = {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit"
-  };
-  let text = s.toLocaleString("en-IN", opts);
-  if (end) {
-    const e = new Date(end);
-    text += ` – ${e.toLocaleString("en-IN", { hour: "numeric", minute: "2-digit" })}`;
-  }
-  return text;
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -75,8 +55,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EventDetailPage({ params }: Props) {
   const event = await fetchEventBySlug(params.slug, { next: { revalidate: 300 } });
   if (!event) notFound();
-
-  const typeLabel = eventTypeLabel(event);
 
   const breadcrumbItems = [
     { name: "Home", url: absoluteUrl("/") },
@@ -107,33 +85,12 @@ export default async function EventDetailPage({ params }: Props) {
       <main className="page-shell py-8">
         <div className="grid gap-10 lg:grid-cols-[1fr_340px] lg:gap-12">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#108967]">{typeLabel}</p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold tracking-tight text-stone-900 md:text-4xl">
+            <h1 className="font-serif text-3xl font-semibold tracking-tight text-stone-900 md:text-4xl">
               {event.title}
             </h1>
-            {event.shortDescription ? (
-              <p className="mt-4 text-lg text-stone-600">{event.shortDescription}</p>
-            ) : null}
-
-            <div className="mt-6 grid gap-4 sm:grid-cols-2">
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <p className="text-xs font-bold uppercase tracking-wide text-stone-500">When</p>
-                <p className="mt-2 text-sm text-stone-800">{formatWhen(event.startDate, event.endDate)}</p>
-              </div>
-              <div className="rounded-2xl border border-stone-200 bg-white p-5">
-                <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Where</p>
-                <p className="mt-2 text-sm text-stone-800">
-                  {event.isOnline ? "Online" : event.venue || "Sarveda"}
-                </p>
-              </div>
-              <div className="rounded-2xl border border-stone-200 bg-white p-5 sm:col-span-2">
-                <p className="text-xs font-bold uppercase tracking-wide text-stone-500">Pricing</p>
-                <CourseZonePrice priceInPaise={event.priceInPaise} isFree={event.priceInPaise <= 0} />
-              </div>
-            </div>
 
             {event.description ? (
-              <div className="mt-10">
+              <div className="mt-8">
                 <ProductRichText html={event.description} />
               </div>
             ) : null}
