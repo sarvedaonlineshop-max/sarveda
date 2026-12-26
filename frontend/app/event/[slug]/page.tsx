@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { EventDetailView, eventDetailMetadata } from "@/components/event/EventDetailView";
 import { fetchEventBySlug, fetchEventSlugs, skipBuildTimeStaticParams } from "@/lib/api";
@@ -25,6 +25,6 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function EventDetailPage({ params }: Props) {
   const event = await fetchEventBySlug(params.slug, { next: { revalidate: 300 } });
   if (!event) notFound();
-  if (event.publicPath?.trim()) redirect(eventPublicHref(event));
+  if (event.publicPath?.trim()) permanentRedirect(eventPublicHref(event));
   return <EventDetailView event={event} />;
 }

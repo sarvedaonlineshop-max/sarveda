@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 
 import { ContentHeroBanner } from "@/components/content/ContentHeroBanner";
 import { InsightArticleExtras } from "@/components/content/InsightArticleExtras";
@@ -161,7 +161,7 @@ function formatPublishedDate(iso: string): string {
 export default async function SlugContentPage({ params }: Props) {
   const event = await fetchEventByPublicPath(params.slug, { next: { revalidate: 300 } });
   if (event?.publicPath) {
-    if (event.publicPath !== params.slug) redirect(`/${event.publicPath}`);
+    if (event.publicPath !== params.slug) permanentRedirect(`/${event.publicPath}`);
     return <EventDetailView event={event} />;
   }
   const programData = getCorporateProgramPage(params.slug);
