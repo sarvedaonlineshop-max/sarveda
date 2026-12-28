@@ -4,6 +4,7 @@ import { prisma } from "../config/db";
 import { logger } from "../config/logger";
 import { getRedisConnection } from "../config/redisConnection";
 import { syncTrackingByWaybill } from "../modules/shipping/orderLifecycle";
+import { POLL_JOB_RETENTION } from "./pollJobRetention";
 
 const QUEUE_NAME = "tracking-sync";
 const REPEAT_EVERY_MS = 20 * 60 * 1000;
@@ -69,7 +70,7 @@ export async function startTrackingSyncWorker(): Promise<void> {
     async () => {
       await syncActiveShipments();
     },
-    { connection, concurrency: 1 }
+    { connection, concurrency: 1, ...POLL_JOB_RETENTION }
   );
 
   logger.info("tracking_sync_worker_started", { everyMs: REPEAT_EVERY_MS });

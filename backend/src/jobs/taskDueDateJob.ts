@@ -8,6 +8,7 @@ import {
   sendTaskEmails,
   taskEmailHtml
 } from "../modules/complaints/task-notification-delivery";
+import { POLL_JOB_RETENTION } from "./pollJobRetention";
 
 const QUEUE_NAME = "task-due-reminders";
 const CHECK_WINDOW_MS = 90 * 1000;
@@ -214,7 +215,7 @@ export function startDueDateReminderWorker(): void {
         });
       }
     },
-    { connection: conn, concurrency: 1 }
+    { connection: conn, concurrency: 1, ...POLL_JOB_RETENTION }
   );
 
   worker.on("failed", (job, err) => {
