@@ -1,7 +1,7 @@
 "use client";
 
 import { motion, useReducedMotion, useScroll } from "framer-motion";
-import { CalendarDays, Clock, MapPin } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Clock, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -274,14 +274,20 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
                 </p>
               </div>
               {venueName ? (
-                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-xl border border-[#ffd98a]/70 bg-[#166d46] px-5 py-3 text-lg font-bold text-white shadow-lg md:text-xl">
-                  <span className="flex items-center gap-2.5">
+                <div className="flex flex-col items-center gap-2 rounded-2xl border border-[#ffd98a]/70 bg-[#166d46] p-2 text-lg font-bold text-white shadow-lg sm:flex-row sm:gap-4 sm:rounded-full md:text-xl">
+                  <span className="flex items-center gap-2.5 px-3 py-1">
                     <MapPin className="h-5 w-5 shrink-0 text-[#ffd98a]" strokeWidth={2} aria-hidden />
                     {venueName}
                   </span>
                   {mapUrl ? (
-                    <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="text-[#ffd98a] underline underline-offset-4 hover:text-white">
+                    <a
+                      href={mapUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#fff3d6] px-5 text-base text-[#14543a] transition hover:bg-white"
+                    >
                       View map
+                      <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" strokeWidth={2.5} aria-hidden />
                     </a>
                   ) : null}
                 </div>

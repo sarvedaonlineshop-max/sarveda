@@ -67,6 +67,17 @@ export type OrderPublic = {
   paymentProvider?: string | null;
   isCod?: boolean;
   payAtVenue?: boolean;
+  registration?: {
+    title: string;
+    startDate: string;
+    endDate: string | null;
+    venue: string | null;
+    venueLabel: string | null;
+    mapUrl: string | null;
+    imageUrl: string | null;
+    path: string;
+    people: number;
+  } | null;
   subtotalInPaise: number;
   discountInPaise: number;
   shippingInPaise: number;

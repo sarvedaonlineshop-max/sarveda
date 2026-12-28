@@ -1,3 +1,4 @@
+import { loadEventRegistration } from "../events/registration";
 import { isUnpaidVenueOrder } from "../events/pay-at-venue";
 import nodemailer from "nodemailer";
 
@@ -930,6 +931,7 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
     : null;
   const venue = event?.venue?.trim() || null;
   const total = formatOrderTotal(order.grandTotalInPaise, order.currency);
+  const mapUrl = (await loadEventRegistration(order.id))?.mapUrl ?? null;
   const firstName = customerFirstName(order);
   const eventUrl = event?.slug ? `${siteBaseUrl()}/event/${event.slug}` : `${siteBaseUrl()}/events`;
   const amountLabel = isUnpaidVenueOrder(order) ? "To pay at the venue" : "Amount paid";
@@ -949,13 +951,17 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
     greeting,
     intro: "Warm greetings from Sarveda.",
     meta: `Reference: ${escapeHtml(order.orderNumber)}`,
-    ctas: [{ href: eventUrl, label: "View event" }]
+    ctas: [
+      ...(mapUrl ? [{ href: mapUrl, label: "View map" }] : []),
+      { href: eventUrl, label: "View event" }
+    ]
   });
   const text = [
     `Dear ${firstName},`,
     `Your registration for ${eventTitle} is confirmed.`,
     when ? `When: ${when} IST` : "",
     venue ? `Where: ${venue}` : "",
+    mapUrl ? `Map: ${mapUrl}` : "",
     `People: ${eventItem?.qtyOrdered ?? 1}`,
     `${amountLabel}: ${total}`,
     `Registration reference: ${order.orderNumber}`,

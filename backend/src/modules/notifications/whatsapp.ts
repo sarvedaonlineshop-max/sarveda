@@ -1,5 +1,7 @@
 import { prisma } from "../../config/db";
 import { logger } from "../../config/logger";
+import { isUnpaidVenueOrder } from "../events/pay-at-venue";
+import { loadEventRegistration, type EventRegistration } from "../events/registration";
 import { getRedisConnection } from "../../config/redisConnection";
 import type { OrderEmailEvent, OrderEmailNotifyOpts } from "./email";
 import { resolveAuthoritativeRefundAmountInPaise } from "./email";
@@ -371,6 +373,40 @@ function buildBodyParams(
 }
 
 /**
+ * Values for the event registration template, in order: name, event, date and time,
+ * venue, people, payment, reference, directions.
+ */
+export function buildEventTemplateParams(input: {
+  name: string;
+  orderNumber: string;
+  total: string;
+  toPayAtVenue: boolean;
+  registration: EventRegistration;
+}): TemplateParams {
+  const r = input.registration;
+  const when = r.startDate.toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit"
+  });
+  const venue = r.venueLabel ?? r.venue ?? "Shared separately";
+  return [
+    input.name,
+    r.title,
+    `${when} IST`,
+    venue,
+    String(r.people),
+    input.toPayAtVenue ? `To pay at the venue: ${input.total} (cash or UPI)` : `Paid: ${input.total}`,
+    input.orderNumber,
+    r.mapUrl ?? `${siteBaseUrl()}${r.path}`
+  ].map(sanitizeWhatsAppTemplateText);
+}
+
+/**
  * Send order WhatsApp in parallel with order emails.
  * Skips silently if Exotel is not configured or phone is missing.
  * Not used for complaints/tasks (those call sendMail directly).
@@ -403,7 +439,8 @@ export async function sendOrderWhatsApp(
     include: {
       items: { orderBy: { nameSnapshot: "asc" } },
       shipments: { orderBy: { createdAt: "desc" }, take: 20 },
-      addresses: { where: { type: "SHIPPING" }, take: 1 }
+      addresses: { where: { type: "SHIPPING" }, take: 1 },
+      payments: { select: { rawPayload: true } }
     }
   });
 
@@ -447,7 +484,26 @@ export async function sendOrderWhatsApp(
     tracking
   });
 
+  // Event registrations get their own wording once the template is approved and named here.
+  const eventTemplate = process.env.WHATSAPP_EVENT_TEMPLATE?.trim();
+  const registration =
+    eventTemplate && event === "order_confirmed" ? await loadEventRegistration(order.id) : null;
+
   try {
+    if (registration && eventTemplate) {
+      await sendWhatsAppTemplate(
+        to,
+        eventTemplate,
+        buildEventTemplateParams({
+          name,
+          orderNumber: order.orderNumber,
+          total: amountForTemplate,
+          toPayAtVenue: isUnpaidVenueOrder(order),
+          registration
+        })
+      );
+      return;
+    }
     await sendWhatsAppTemplate(to, templateName, bodyParams);
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : String(err);

@@ -39,7 +39,7 @@ import * as shiprocket from "../shipping/shiprocket";
 import { shippingEnv } from "../../config/env";
 import { unitMinorForZone } from "../../utils/variantPricing";
 import { isDigitalCartLine, isDigitalOnlyCart } from "../../utils/digitalCart";
-import { payAtVenueBlocker } from "../events/pay-at-venue";
+import { checkPayAtVenue } from "../events/pay-at-venue";
 import { afterVenueBooking } from "../orders/afterVenueBooking";
 import { requireDigitalOfferPrice } from "../../utils/digital-checkout-offer";
 import { createOrderAttributionInTx } from "../attribution/persist";
@@ -487,19 +487,10 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
   }
 
   if (paymentMethod === "venue") {
-    const events = await prisma.event.findMany({
-      where: { id: { in: lines.flatMap((l) => (l.digitalOffer?.eventId ? [l.digitalOffer.eventId] : [])) } },
-      select: { id: true, extra: true, startDate: true, endDate: true }
-    });
     const blocker = appliedCoupon
       ? "Coupons apply to online payment only. Remove the coupon to pay at the venue."
-      : payAtVenueBlocker(lines, events);
-    if (blocker) {
-      const e = new Error(blocker) as Error & { statusCode: number; code: string };
-      e.statusCode = 400;
-      e.code = "PAY_AT_VENUE_NOT_ALLOWED";
-      throw e;
-    }
+      : await checkPayAtVenue(prisma, lines);
+    if (blocker) throw payAtVenueRefused(blocker);
   }
 
   let shiprocketPinCheckFallback = false;
@@ -700,6 +691,13 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
     }
 
     if (useVenue) {
+      // Queue bookings for the same event so two cannot take the last places.
+      for (const eventId of lines.flatMap((l) => (l.digitalOffer?.eventId ? [l.digitalOffer.eventId] : [])).sort()) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${eventId}))`;
+      }
+      // This order has no payment row yet, so it is not counted against itself.
+      const full = await checkPayAtVenue(tx, lines);
+      if (full) throw payAtVenueRefused(full);
       const payment = await tx.payment.create({
         data: {
           orderId: order.id,
@@ -1226,4 +1224,8 @@ async function createPayPalPaymentForExistingOrder(order: {
       rawPayload: { created: true, source: "resume_alternate_method" }
     }
   });
+}
+
+function payAtVenueRefused(message: string) {
+  return Object.assign(new Error(message), { statusCode: 400, code: "PAY_AT_VENUE_NOT_ALLOWED" });
 }

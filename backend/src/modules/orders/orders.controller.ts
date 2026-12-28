@@ -1,3 +1,4 @@
+import { loadEventRegistration } from "../events/registration";
 import { isPayAtVenuePayment, isUnpaidVenueOrder } from "../events/pay-at-venue";
 import type { NextFunction, Request, Response } from "express";
 
@@ -505,7 +506,8 @@ export async function getByOrderNumber(req: Request, res: Response, next: NextFu
             }
           });
           if (fresh && !fresh.deletedAt) {
-            res.json({ success: true, data: { order: serializePublicOrderView(fresh) } });
+            const registration = await loadEventRegistration(fresh.id);
+            res.json({ success: true, data: { order: { ...serializePublicOrderView(fresh), registration } } });
             return;
           }
         }
@@ -520,7 +522,7 @@ export async function getByOrderNumber(req: Request, res: Response, next: NextFu
     res.json({
       success: true,
       data: {
-        order: serializePublicOrderView(order)
+        order: { ...serializePublicOrderView(order), registration: await loadEventRegistration(order.id) }
       }
     });
   } catch (err) {

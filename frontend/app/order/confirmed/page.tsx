@@ -11,6 +11,7 @@ import { formatMinorFromPaise } from "@/lib/money";
 import { publicOrderParcels } from "@/lib/order-display";
 import type { OrderPublic } from "@/lib/orders-api";
 import { fetchOrderPublic, orderCancelledPageUrl, orderInvoiceDownloadUrl } from "@/lib/orders-api";
+import { EventRegistrationConfirmed } from "@/components/orders/EventRegistrationConfirmed";
 import { PaymentSuccessMark } from "@/components/orders/PaymentSuccessMark";
 
 function formatAddress(addr: NonNullable<OrderPublic["shippingAddress"]>): string {
@@ -168,6 +169,24 @@ function ConfirmedInner() {
   const isIndia = order.currency === "INR" || addr?.country === "IN";
   const merchandiseAfterDiscount = Math.max(0, order.subtotalInPaise - (order.discountInPaise ?? 0));
   const { gstInPaise } = extractGst(merchandiseAfterDiscount, DEFAULT_DISPLAY_GST_RATE);
+
+  if (order.registration && paid) {
+    return (
+      <EventRegistrationConfirmed
+        order={order}
+        registration={order.registration}
+        invoiceBusy={invoiceBusy}
+        invoiceErr={invoiceErr}
+        onDownloadInvoice={() => {
+          setInvoiceBusy(true);
+          setInvoiceErr(null);
+          void downloadInvoicePdf(order.orderNumber, email)
+            .catch((e) => setInvoiceErr(e instanceof Error ? e.message : "Could not download invoice"))
+            .finally(() => setInvoiceBusy(false));
+        }}
+      />
+    );
+  }
 
   return (
     <div className="mx-auto max-w-4xl">

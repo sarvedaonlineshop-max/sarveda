@@ -2,6 +2,8 @@ import type { Prisma } from "@prisma/client";
 
 /** Most people one unpaid pay-at-venue booking may cover. */
 export const PAY_AT_VENUE_MAX_PEOPLE = 10;
+/** Most pay-at-venue places per event. Online payment is never limited by this. */
+export const PAY_AT_VENUE_SEAT_LIMIT = 200;
 
 function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
@@ -44,6 +46,7 @@ export type PayAtVenueEvent = { id: string; extra: unknown; startDate: Date; end
 export function payAtVenueBlocker(
   lines: PayAtVenueLine[],
   events: PayAtVenueEvent[],
+  booked: Record<string, number> = {},
   now = new Date()
 ): string | null {
   if (!lines.length) return "Your cart is empty.";
@@ -56,10 +59,44 @@ export function payAtVenueBlocker(
     }
     const closes = event.endDate ?? new Date(event.startDate.getTime() + 6 * 60 * 60 * 1000);
     if (closes < now) return "Registration for this event has closed.";
+    const left = PAY_AT_VENUE_SEAT_LIMIT - (booked[event.id] ?? 0);
+    if (line.quantity > left) {
+      return left > 0
+        ? `Only ${left} pay at venue ${left === 1 ? "place is" : "places are"} left. Please reduce the number or pay online.`
+        : "Pay at venue places are full. Please pay online to register.";
+    }
     people += line.quantity;
   }
   if (people > PAY_AT_VENUE_MAX_PEOPLE) {
     return `Pay at venue covers up to ${PAY_AT_VENUE_MAX_PEOPLE} people per booking. Please pay online for a larger group.`;
   }
   return null;
+}
+
+/** Why this cart cannot be paid at the venue, reading the events and places already taken. */
+export async function checkPayAtVenue(
+  db: Prisma.TransactionClient,
+  lines: PayAtVenueLine[]
+): Promise<string | null> {
+  const ids = lines.flatMap((l) => (l.digitalOffer?.eventId ? [l.digitalOffer.eventId] : []));
+  const events = await db.event.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, extra: true, startDate: true, endDate: true }
+  });
+  const booked: Record<string, number> = {};
+  for (const event of events) {
+    const taken = await db.orderItem.aggregate({
+      _sum: { qtyOrdered: true },
+      where: {
+        digitalOffer: { eventId: event.id },
+        order: {
+          deletedAt: null,
+          status: { notIn: ["CANCELLED", "REFUNDED"] },
+          payments: { some: { rawPayload: { path: ["payAtVenue"], equals: true } } }
+        }
+      }
+    });
+    booked[event.id] = taken._sum.qtyOrdered ?? 0;
+  }
+  return payAtVenueBlocker(lines, events, booked);
 }
