@@ -767,6 +767,7 @@ export type CourseEnrollmentRow = {
     currency: string;
     paymentStatus: string;
     orderStatus: string;
+    payAtVenue?: boolean;
   } | null;
 };
 
@@ -800,6 +801,14 @@ export function fetchAdminCourseEnrollments(params: {
   if (params.limit) search.set("limit", String(params.limit));
   const qs = search.toString();
   return adminFetch<CourseEnrollmentsListData>(`/api/admin/enrollments${qs ? `?${qs}` : ""}`);
+}
+
+export function markAdminVenuePayment(orderId: string, method: "CASH" | "UPI") {
+  return adminFetch<{ paid: boolean }>(`/api/admin/enrollments/${encodeURIComponent(orderId)}/mark-paid`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ method })
+  });
 }
 
 export function fetchAdminEnrollmentCourses() {

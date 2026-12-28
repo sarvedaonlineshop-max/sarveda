@@ -17,7 +17,7 @@ export const createOrderSchema = z
     customerNotes: z.string().max(2000).optional().nullable(),
     /** India: razorpay | cod. International: stripe | paypal. */
     paymentMethod: z
-      .enum(["razorpay", "cod", "stripe", "paypal"])
+      .enum(["razorpay", "cod", "stripe", "paypal", "venue"])
       .optional()
       .default("razorpay"),
     /**

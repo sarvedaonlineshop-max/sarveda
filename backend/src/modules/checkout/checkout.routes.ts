@@ -11,6 +11,7 @@ const router = Router();
 router.use(optionalAuth);
 
 router.get("/payment-options", controller.paymentOptions);
+router.get("/pay-at-venue", controller.payAtVenueOptions);
 router.post("/create-order", validateBody(createOrderSchema), controller.createOrder);
 router.get("/resume", controller.resumeOrder);
 

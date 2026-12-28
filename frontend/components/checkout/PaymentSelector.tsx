@@ -10,7 +10,8 @@ import {
   resumePendingOrder,
   verifyRazorpayPayment,
   type CreateOrderBody,
-  type CreateOrderResponse
+  type CreateOrderResponse,
+  fetchPayAtVenue
 } from "@/lib/checkout-api";
 import { cartLineKey, clearSession } from "@/lib/cart-api";
 import type { CartApiItem } from "@/lib/cart-api";
@@ -66,7 +67,7 @@ function mapRazorpayClientError(err?: { error?: { description?: string; code?: s
   return err?.error?.description || "Payment could not be completed. Your cart is still saved — you can try again.";
 }
 
-type PaymentMode = "razorpay" | "cod" | "stripe" | "paypal";
+type PaymentMode = "razorpay" | "cod" | "stripe" | "paypal" | "venue";
 
 function resumeMatchesMode(order: CreateOrderResponse, mode: PaymentMode): boolean {
   switch (mode) {
@@ -74,6 +75,8 @@ function resumeMatchesMode(order: CreateOrderResponse, mode: PaymentMode): boole
       return order.paymentMethod === "stripe" && Boolean(order.stripeCheckoutUrl);
     case "paypal":
       return order.paymentMethod === "paypal" && Boolean(order.paypalApprovalUrl);
+    case "venue":
+      return order.paymentMethod === "venue";
     case "cod":
       return order.paymentMethod === "cod" || Boolean(order.codConfirmed);
     case "razorpay":
@@ -131,6 +134,7 @@ export function PaymentSelector({
   const [shippingBreakdown, setShippingBreakdown] = useState<ShippingBreakdown | null>(null);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [venueAllowed, setVenueAllowed] = useState(false);
   const payStarted = useRef(false); // set true after Pay now so we do not double-submit
   const payFailedAtGateway = useRef(false);
   const checkoutTracked = useRef(false);
@@ -231,6 +235,25 @@ export function PaymentSelector({
     }, 400);
     return () => window.clearTimeout(handle);
   }, [cartItems, form.country, form.postalCode, paymentMode, isDigitalOnly]);
+
+  useEffect(() => {
+    if (!isDigitalOnly || cartItems.length === 0) {
+      setVenueAllowed(false);
+      return;
+    }
+    let cancelled = false;
+    void fetchPayAtVenue()
+      .then((r) => !cancelled && setVenueAllowed(r.allowed))
+      .catch(() => !cancelled && setVenueAllowed(false));
+    return () => {
+      cancelled = true;
+    };
+  }, [cartItems, isDigitalOnly]);
+
+  // The choice can stop applying, e.g. the group grows past the limit.
+  useEffect(() => {
+    if (!venueAllowed && paymentMode === "venue") setPaymentMode(isIndia ? "razorpay" : "stripe");
+  }, [venueAllowed, paymentMode, isIndia]);
 
   const goSuccess = useCallback(
     (orderNumber: string, cod: boolean) => {
@@ -384,7 +407,7 @@ export function PaymentSelector({
     };
 
     // URL resume (Try again): reuse the still-valid order, including a different gateway.
-    if (resumeOrderNumber && paymentMode !== "cod") {
+    if (resumeOrderNumber && paymentMode !== "cod" && paymentMode !== "venue") {
       try {
         const order = await resumePendingOrder(resumeOrderNumber, email, {
           ...(gatewayMethod ? { paymentMethod: gatewayMethod } : {})
@@ -405,7 +428,7 @@ export function PaymentSelector({
     const canResumePending =
       Boolean(cartFingerprint) && pendingMatchesCommercial(pending, cartFingerprint, email);
 
-    if (canResumePending && pending && paymentMode !== "cod") {
+    if (canResumePending && pending && paymentMode !== "cod" && paymentMode !== "venue") {
       try {
         const order = await resumePendingOrder(pending.orderNumber, email, {
           currency: displayCurrency,
@@ -494,6 +517,16 @@ export function PaymentSelector({
     }
 
     try {
+      if (paymentMode === "venue") {
+        setProcessing(true);
+        const order = await resolvePayableOrder();
+        if (order.paymentMethod === "venue") {
+          goSuccess(order.orderNumber, true);
+          return;
+        }
+        throw new Error("Pay at venue is not available for this booking.");
+      }
+
       if (paymentMode === "cod") {
         setProcessing(true);
         const order = await resolvePayableOrder();
@@ -669,7 +702,9 @@ export function PaymentSelector({
                 marginTop: "2px"
               }}
             >
-              All prices are GST-inclusive. Tax invoice emailed after order.
+              {paymentMode === "venue"
+                ? "All prices are GST-inclusive. Your tax invoice is issued once you pay at the venue."
+                : "All prices are GST-inclusive. Tax invoice emailed after order."}
             </p>
           </div>
         ) : null}
@@ -734,6 +769,29 @@ export function PaymentSelector({
             </span>
           </label>
           ) : null}
+          {venueAllowed ? (
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                paymentMode === "venue"
+                  ? "border-brand-forest bg-brand-cream/60 ring-1 ring-brand-forest"
+                  : "border-brand-cream-dark hover:border-brand-forest/40"
+              }`}
+            >
+              <input
+                type="radio"
+                name="paymentMode"
+                className="mt-1 accent-[#1c352a]"
+                checked={paymentMode === "venue"}
+                onChange={() => setPaymentMode("venue")}
+              />
+              <span>
+                <span className="font-medium text-brand-ink">Pay at the venue</span>
+                <span className="mt-0.5 block text-xs text-brand-muted">
+                  Book now and pay by cash or UPI when you arrive
+                </span>
+              </span>
+            </label>
+          ) : null}
         </fieldset>
       ) : (
         <fieldset className="mt-4 space-y-2">
@@ -779,6 +837,29 @@ export function PaymentSelector({
               <span className="mt-0.5 block text-xs text-brand-muted">Pay with your PayPal balance or linked card</span>
             </span>
           </label>
+          {venueAllowed ? (
+            <label
+              className={`flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition-colors ${
+                paymentMode === "venue"
+                  ? "border-brand-forest bg-brand-cream/60 ring-1 ring-brand-forest"
+                  : "border-brand-cream-dark hover:border-brand-forest/40"
+              }`}
+            >
+              <input
+                type="radio"
+                name="paymentMode"
+                className="mt-1 accent-[#1c352a]"
+                checked={paymentMode === "venue"}
+                onChange={() => setPaymentMode("venue")}
+              />
+              <span>
+                <span className="font-medium text-brand-ink">Pay at the venue</span>
+                <span className="mt-0.5 block text-xs text-brand-muted">
+                  Book now and pay by cash or UPI when you arrive
+                </span>
+              </span>
+            </label>
+          ) : null}
         </fieldset>
       )}
 
@@ -808,10 +889,14 @@ export function PaymentSelector({
         className="mt-6 flex min-h-[52px] w-full items-center justify-center rounded-full bg-brand-forest py-3.5 text-base font-semibold tracking-wide text-brand-cream shadow-card transition-colors hover:bg-brand-night disabled:cursor-not-allowed disabled:bg-stone-300 disabled:text-stone-600"
       >
           {busy || processing
-          ? paymentMode === "cod"
-            ? "Placing order…"
-            : "Confirming payment…"
-          : paymentMode === "cod"
+          ? paymentMode === "venue"
+            ? "Booking…"
+            : paymentMode === "cod"
+              ? "Placing order…"
+              : "Confirming payment…"
+          : paymentMode === "venue"
+            ? "Confirm booking"
+            : paymentMode === "cod"
             ? "Place order (COD)"
             : paymentMode === "stripe"
               ? "Continue to Stripe"

@@ -123,6 +123,7 @@ router.get("/customers", admin.customersList);
 router.get("/customers/:id/orders", admin.customerOrders);
 router.get("/enrollments/courses", enrollments.courseEnrollmentsCourses);
 router.get("/enrollments", enrollments.courseEnrollmentsList);
+router.post("/enrollments/:orderId/mark-paid", enrollments.enrollmentMarkPaid);
 router.get("/payments/reconciliation", admin.paymentsReconciliation);
 router.get("/orders/export", admin.ordersExport);
 router.get("/orders/export/pdf", admin.ordersExportPdf);

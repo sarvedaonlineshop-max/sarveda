@@ -15,7 +15,7 @@ export type CreateOrderBody = {
   codDelivery?: boolean;
   giftWrap?: boolean;
   customerNotes?: string | null;
-  paymentMethod?: "razorpay" | "cod" | "stripe" | "paypal";
+  paymentMethod?: "razorpay" | "cod" | "stripe" | "paypal" | "venue";
 };
 
 export type CreateOrderResponse = {
@@ -23,7 +23,7 @@ export type CreateOrderResponse = {
   orderNumber: string;
   amountInPaise: number;
   currency: string;
-  paymentMethod: "razorpay" | "cod" | "stripe" | "paypal";
+  paymentMethod: "razorpay" | "cod" | "stripe" | "paypal" | "venue";
   paymentProvider?: "RAZORPAY" | "COD" | "STRIPE" | "PAYPAL";
   paymentId: string;
   razorpayKeyId?: string;
@@ -190,4 +190,15 @@ export async function pollUntilPaidOrTerminal(
     await new Promise((r) => setTimeout(r, 3000));
   }
   return "STILL_PENDING";
+}
+
+/** Whether this cart may be booked now and paid at the event. */
+export async function fetchPayAtVenue(): Promise<{ allowed: boolean; maxPeople: number }> {
+  const res = await fetch(`${getApiBase()}/api/checkout/pay-at-venue`, {
+    credentials: "include",
+    cache: "no-store",
+    headers: buildHeaders(false)
+  });
+  const json = (await res.json().catch(() => null)) as { data?: { allowed: boolean; maxPeople: number } } | null;
+  return res.ok && json?.data ? json.data : { allowed: false, maxPeople: 0 };
 }

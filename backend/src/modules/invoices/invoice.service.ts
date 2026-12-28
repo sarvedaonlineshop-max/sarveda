@@ -1,3 +1,4 @@
+import { isUnpaidVenueOrder } from "../events/pay-at-venue";
 import { prisma } from "../../config/db";
 import { downloadPdfFromS3, s3KeyFromStoredUrl, uploadPdf } from "../../config/s3";
 import { logger } from "../../config/logger";
@@ -102,9 +103,10 @@ export async function ensureOrderInvoicePdf(
 
   const isCod = order.payments?.some((p) => p.provider === "COD") ?? false;
   const invoiceReady =
-    order.paymentStatus === "CAPTURED" ||
-    order.status === "PAID" ||
-    (isCod && !["PENDING_PAYMENT", "CANCELLED", "REFUNDED"].includes(order.status));
+    !isUnpaidVenueOrder(order) &&
+    (order.paymentStatus === "CAPTURED" ||
+      order.status === "PAID" ||
+      (isCod && !["PENDING_PAYMENT", "CANCELLED", "REFUNDED"].includes(order.status)));
 
   if (!invoiceReady) {
     return order.invoice?.pdfUrl ?? null;
@@ -171,9 +173,10 @@ export async function downloadOrderInvoicePdf(
 
   const isCod = order.payments?.some((p) => p.provider === "COD") ?? false;
   const invoiceReady =
-    order.paymentStatus === "CAPTURED" ||
-    order.status === "PAID" ||
-    (isCod && !["PENDING_PAYMENT", "CANCELLED", "REFUNDED"].includes(order.status));
+    !isUnpaidVenueOrder(order) &&
+    (order.paymentStatus === "CAPTURED" ||
+      order.status === "PAID" ||
+      (isCod && !["PENDING_PAYMENT", "CANCELLED", "REFUNDED"].includes(order.status)));
 
   if (!invoiceReady) return null;
 

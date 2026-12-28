@@ -33,14 +33,22 @@ export function mergeEventExtra(
   body: {
     eventLayout?: z.infer<typeof eventLayoutSchema>;
     eventRoyal?: z.infer<typeof eventRoyalSchema>;
+    allowPayAtVenue?: boolean;
   }
 ): Prisma.InputJsonValue | undefined {
-  if (body.eventLayout === undefined && body.eventRoyal === undefined) return undefined;
+  if (
+    body.eventLayout === undefined &&
+    body.eventRoyal === undefined &&
+    body.allowPayAtVenue === undefined
+  ) {
+    return undefined;
+  }
   const extra =
     existing && typeof existing === "object" && !Array.isArray(existing)
       ? { ...(existing as Record<string, unknown>) }
       : {};
   if (body.eventLayout !== undefined) extra.eventLayout = body.eventLayout;
   if (body.eventRoyal !== undefined) extra.royal = body.eventRoyal;
+  if (body.allowPayAtVenue !== undefined) extra.allowPayAtVenue = body.allowPayAtVenue;
   return extra as Prisma.InputJsonValue;
 }

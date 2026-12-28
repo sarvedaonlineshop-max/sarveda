@@ -35,6 +35,9 @@ function formatPlacedDate(value: string | null | undefined): string {
 
 function statusTitle(order: OrderPublic, codFromUrl: boolean): string {
   const isCod = order.isCod || codFromUrl || order.paymentProvider === "COD";
+  if (order.payAtVenue) {
+    return order.paymentStatus === "CAPTURED" ? "Paid at venue" : "Booking confirmed";
+  }
   if (isCod) return "Order placed";
   if (order.paymentStatus === "CAPTURED" || order.status === "PAID") return "Payment Successful";
   if (order.status === "CANCELLED" && order.paymentStatus !== "CAPTURED") return "Order cancelled";
@@ -107,7 +110,7 @@ function ConfirmedInner() {
           router.replace(`/payment-failed?${q.toString()}`);
           return;
         }
-        if (paid && !purchaseTracked.current) {
+        if (paid && !o.payAtVenue && !purchaseTracked.current) {
           purchaseTracked.current = true;
           trackPurchase({
             orderId: o.orderNumber,
@@ -181,7 +184,7 @@ function ConfirmedInner() {
           <span className="pointer-events-none absolute -left-10 top-6 h-32 w-32 rounded-full bg-brand-gold/20 blur-2xl" aria-hidden />
           <span className="pointer-events-none absolute -right-8 bottom-4 h-28 w-28 rounded-full bg-brand-gold-pale/25 blur-2xl" aria-hidden />
           <PaymentSuccessMark playSound soundKey={order.orderNumber} />
-          <h1 className="mt-5 font-serif text-3xl font-semibold text-white sm:text-4xl">Thank you for your order</h1>
+          <h1 className="mt-5 font-serif text-3xl font-semibold text-white sm:text-4xl">{order.payAtVenue ? "You are registered" : "Thank you for your order"}</h1>
           <p className="mt-2 text-sm text-brand-gold-pale">
             {statusTitle(order, codFromUrl)} · Placed {formatPlacedDate(order.placedAt ?? order.createdAt)}
           </p>
@@ -204,7 +207,13 @@ function ConfirmedInner() {
           <p className="font-semibold text-brand-ink">
             {paid || isCod ? "Order details" : statusTitle(order, codFromUrl)}
           </p>
-          {isCod ? (
+          {order.payAtVenue ? (
+            <p className="mt-1 text-sm text-brand-muted">
+              {order.paymentStatus === "CAPTURED"
+                ? "Payment received at the venue."
+                : `Please pay ${fmt(order.grandTotalInPaise)} by cash or UPI when you arrive, and quote ${order.orderNumber}.`}
+            </p>
+          ) : isCod ? (
             <p className="mt-1 text-sm text-brand-muted">
               Pay in cash when your package arrives. Estimated delivery 5–8 business days after dispatch.
             </p>
@@ -231,7 +240,7 @@ function ConfirmedInner() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-[0.14em] text-brand-muted">Payment method</p>
             <p className="mt-2 text-sm font-medium text-brand-ink">
-              {isCod ? "Cash on delivery" : order.paymentProvider ?? "Online payment"}
+              {order.payAtVenue ? "Pay at venue" : isCod ? "Cash on delivery" : order.paymentProvider ?? "Online payment"}
             </p>
           </div>
           {addr ? (
@@ -281,7 +290,7 @@ function ConfirmedInner() {
               <dd>{fmt(order.shippingInPaise)}</dd>
             </div>
             <div className="flex justify-between border-t border-brand-cream-dark pt-2 font-semibold text-brand-ink">
-              <dt>{isCod ? "Grand total (COD)" : "Grand total"}</dt>
+              <dt>{isCod && !order.payAtVenue ? "Grand total (COD)" : "Grand total"}</dt>
               <dd className="text-brand-forest">{fmt(order.grandTotalInPaise)}</dd>
             </div>
             {isIndia ? (

@@ -1,3 +1,4 @@
+import { unpaidVenueOrderWhere } from "../events/pay-at-venue";
 import ExcelJS from "exceljs";
 import fs from "fs";
 import path from "path";
@@ -156,7 +157,8 @@ async function salesRows(from: Date, to: Date) {
     where: {
       deletedAt: null,
       placedAt: { gte: from, lt: to },
-      status: { in: REPORT_ORDER_STATUSES }
+      status: { in: REPORT_ORDER_STATUSES },
+      NOT: unpaidVenueOrderWhere()
     },
     orderBy: { placedAt: "desc" },
     take: 8000,
@@ -210,7 +212,8 @@ async function productRows(from: Date, to: Date) {
       order: {
         deletedAt: null,
         placedAt: { gte: from, lt: to },
-        status: { in: REPORT_ORDER_STATUSES }
+        status: { in: REPORT_ORDER_STATUSES },
+        NOT: unpaidVenueOrderWhere()
       }
     },
     take: 20000,
@@ -266,7 +269,8 @@ async function customerRows(from: Date, to: Date) {
             some: {
               deletedAt: null,
               placedAt: { gte: from, lt: to },
-              status: { in: REPORT_ORDER_STATUSES }
+              status: { in: REPORT_ORDER_STATUSES },
+              NOT: unpaidVenueOrderWhere()
             }
           }
         }
@@ -282,7 +286,8 @@ async function customerRows(from: Date, to: Date) {
       orders: {
         where: {
           deletedAt: null,
-          status: { in: REPORT_ORDER_STATUSES }
+          status: { in: REPORT_ORDER_STATUSES },
+          NOT: unpaidVenueOrderWhere()
         },
         select: {
           reportingTotalInInrPaise: true,
@@ -341,7 +346,8 @@ async function vendorRows(from: Date, to: Date) {
       order: {
         deletedAt: null,
         placedAt: { gte: from, lt: to },
-        status: { in: REPORT_ORDER_STATUSES }
+        status: { in: REPORT_ORDER_STATUSES },
+        NOT: unpaidVenueOrderWhere()
       }
     },
     select: {
@@ -437,7 +443,8 @@ async function attributionRows(from: Date, to: Date, adsOnly = false) {
       order: {
         deletedAt: null,
         placedAt: { gte: from, lt: to },
-        status: { in: REPORT_ORDER_STATUSES }
+        status: { in: REPORT_ORDER_STATUSES },
+        NOT: unpaidVenueOrderWhere()
       }
     },
     take: 30000,

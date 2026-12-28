@@ -9,7 +9,8 @@ import {
   type CourseEnrollmentFilterCourse,
   type CourseEnrollmentsListData,
   fetchAdminCourseEnrollments,
-  fetchAdminEnrollmentCourses
+  fetchAdminEnrollmentCourses,
+  markAdminVenuePayment
 } from "@/lib/admin-api";
 import { formatMinorFromPaise } from "@/lib/money";
 
@@ -121,6 +122,16 @@ export default function AdminEnrollmentsPage() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  async function markPaid(orderId: string, who: string, method: "CASH" | "UPI") {
+    if (!window.confirm(`Confirm you collected the money from ${who} by ${method === "UPI" ? "UPI" : "cash"}?`)) return;
+    try {
+      await markAdminVenuePayment(orderId, method);
+    } catch (e) {
+      window.alert(e instanceof Error ? e.message : "Could not mark as paid");
+    }
+    await load();
+  }
 
   function applyFilters(e: React.FormEvent) {
     e.preventDefault();
@@ -342,8 +353,40 @@ export default function AdminEnrollmentsPage() {
                           <>
                             <div>{formatMinorFromPaise(row.order.grandTotalInPaise, row.order.currency)}</div>
                             <div style={{ marginTop: "4px", fontSize: "11px", fontWeight: 700, color: "var(--admin-text-muted, #8a7060)" }}>
-                              {row.order.paymentStatus.replaceAll("_", " ")}
+                              {row.order.payAtVenue && row.order.paymentStatus === "PENDING"
+                                ? "UNPAID - AT VENUE"
+                                : row.order.payAtVenue
+                                  ? "PAID AT VENUE"
+                                  : row.order.paymentStatus.replaceAll("_", " ")}
                             </div>
+                            {row.order.payAtVenue &&
+                            row.order.paymentStatus === "PENDING" &&
+                            row.order.orderStatus !== "CANCELLED" ? (
+                              <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "6px" }}>
+                                {(["CASH", "UPI"] as const).map((method) => (
+                                  <button
+                                    key={method}
+                                    type="button"
+                                    onClick={() =>
+                                      void markPaid(row.order!.id, row.user.name || row.user.email, method)
+                                    }
+                                    style={{
+                                      minHeight: "36px",
+                                      padding: "4px 12px",
+                                      borderRadius: "999px",
+                                      border: "1px solid #1c352a",
+                                      background: "#1c352a",
+                                      color: "#faf5ec",
+                                      fontSize: "12px",
+                                      fontWeight: 700,
+                                      cursor: "pointer"
+                                    }}
+                                  >
+                                    Paid {method === "UPI" ? "UPI" : "cash"}
+                                  </button>
+                                ))}
+                              </div>
+                            ) : null}
                           </>
                         ) : (
                           "—"

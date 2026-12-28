@@ -413,6 +413,15 @@ export function ContentForm({ type, itemId }: Props) {
                 <option value="BOTH">Enquiry + online payment</option>
               </select>
             </Field>
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-1"
+                checked={values.allowPayAtVenue}
+                onChange={(e) => setValues((v) => ({ ...v, allowPayAtVenue: e.target.checked }))}
+              />
+              <span>Allow pay at venue (visitors book online and pay when they arrive, up to 10 people)</span>
+            </label>
             <Field label="Page design">
               <select
                 value={values.eventLayout}

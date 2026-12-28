@@ -1,3 +1,4 @@
+import { isPayAtVenuePayment, isUnpaidVenueOrder } from "../events/pay-at-venue";
 import type { NextFunction, Request, Response } from "express";
 
 import { addCartItem, getCartPayload, resolveCartContext, setCartItemQuantity } from "../cart/cart.service";
@@ -93,7 +94,7 @@ function serializePublicOrderView(order: {
     updatedAt: Date;
     carrierMeta?: unknown;
   }>;
-  payments?: Array<{ provider: string }>;
+  payments?: Array<{ provider: string; rawPayload?: unknown }>;
 }) {
   const paymentProvider = order.payments?.[0]?.provider ?? null;
   const isCod = paymentProvider === "COD";
@@ -103,6 +104,7 @@ function serializePublicOrderView(order: {
     paymentStatus: order.paymentStatus,
     paymentProvider,
     isCod,
+    payAtVenue: (order.payments ?? []).some(isPayAtVenuePayment),
     subtotalInPaise: order.subtotalInPaise,
     discountInPaise: order.discountInPaise,
     shippingInPaise: order.shippingInPaise,
@@ -162,7 +164,7 @@ function serializeOrderSummary(order: {
     country: string;
   }>;
   invoice: { invoiceNo: string } | null;
-  payments?: Array<{ provider: string; providerPaymentId?: string | null; providerOrderId?: string | null }>;
+  payments?: Array<{ provider: string; providerPaymentId?: string | null; providerOrderId?: string | null; rawPayload?: unknown }>;
   shipments?: Array<{
     courier: string;
     awb: string | null;
@@ -196,6 +198,7 @@ function serializeOrderSummary(order: {
   paymentProvider: string | null;
   isCod: boolean;
   grandTotalInPaise: number;
+  payAtVenue?: boolean;
   currency: string;
   createdAt: Date;
   placedAt: Date | null;
@@ -281,6 +284,7 @@ function serializeOrderSummary(order: {
     paymentStatus: order.paymentStatus,
     paymentProvider,
     isCod: paymentProvider === "COD",
+    payAtVenue: (order.payments ?? []).some(isPayAtVenuePayment),
     grandTotalInPaise: order.grandTotalInPaise,
     currency: order.currency,
     createdAt: order.createdAt,
@@ -607,9 +611,10 @@ export async function downloadInvoice(req: Request, res: Response, next: NextFun
 
     const isCod = order.payments?.some((p) => p.provider === "COD") ?? false;
     const invoiceReady =
-      order.paymentStatus === "CAPTURED" ||
-      order.status === "PAID" ||
-      (isCod && !["PENDING_PAYMENT", "CANCELLED", "REFUNDED"].includes(order.status));
+      !isUnpaidVenueOrder(order) &&
+      (order.paymentStatus === "CAPTURED" ||
+        order.status === "PAID" ||
+        (isCod && !["PENDING_PAYMENT", "CANCELLED", "REFUNDED"].includes(order.status)));
 
     if (!invoiceReady) {
       if (asHtml) {

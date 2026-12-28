@@ -231,7 +231,9 @@ export function OrderPublicDetailCard({ order, accessEmail }: Props) {
         <InfoRow emoji={isCod ? "💵" : "💳"} label="Payment mode">
           <div>
             <p>
-              {isCod
+              {order.payAtVenue
+                ? "Pay at venue"
+                : isCod
                 ? "Cash on delivery"
                 : paid
                   ? `Paid online via ${paymentProviderLabel(order.paymentProvider)}`
@@ -314,7 +316,7 @@ export function OrderPublicDetailCard({ order, accessEmail }: Props) {
                 ) : null}
                 <div className="my-2 border-t border-brand-cream-dark/60" />
                 <CostLine
-                  label={isCod ? "Grand total (COD)" : "Grand total"}
+                  label={isCod && !order.payAtVenue ? "Grand total (COD)" : "Grand total"}
                   amountInPaise={order.grandTotalInPaise}
                   currency={order.currency}
                   strong

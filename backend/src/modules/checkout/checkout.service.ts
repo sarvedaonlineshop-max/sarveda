@@ -39,6 +39,8 @@ import * as shiprocket from "../shipping/shiprocket";
 import { shippingEnv } from "../../config/env";
 import { unitMinorForZone } from "../../utils/variantPricing";
 import { isDigitalCartLine, isDigitalOnlyCart } from "../../utils/digitalCart";
+import { payAtVenueBlocker } from "../events/pay-at-venue";
+import { afterVenueBooking } from "../orders/afterVenueBooking";
 import { requireDigitalOfferPrice } from "../../utils/digital-checkout-offer";
 import { createOrderAttributionInTx } from "../attribution/persist";
 import type { CreateOrderBody } from "./schemas";
@@ -256,7 +258,7 @@ export type CreateCheckoutResult = {
   orderNumber: string;
   amountInPaise: number;
   currency: string;
-  paymentMethod: "razorpay" | "cod" | "stripe" | "paypal";
+  paymentMethod: "razorpay" | "cod" | "stripe" | "paypal" | "venue";
   paymentId: string;
   paymentProvider: "RAZORPAY" | "COD" | "STRIPE" | "PAYPAL";
   razorpayKeyId?: string;
@@ -484,6 +486,22 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
     throw e;
   }
 
+  if (paymentMethod === "venue") {
+    const events = await prisma.event.findMany({
+      where: { id: { in: lines.flatMap((l) => (l.digitalOffer?.eventId ? [l.digitalOffer.eventId] : [])) } },
+      select: { id: true, extra: true, startDate: true, endDate: true }
+    });
+    const blocker = appliedCoupon
+      ? "Coupons apply to online payment only. Remove the coupon to pay at the venue."
+      : payAtVenueBlocker(lines, events);
+    if (blocker) {
+      const e = new Error(blocker) as Error & { statusCode: number; code: string };
+      e.statusCode = 400;
+      e.code = "PAY_AT_VENUE_NOT_ALLOWED";
+      throw e;
+    }
+  }
+
   let shiprocketPinCheckFallback = false;
   if (!digitalOnly) {
     await assertDelhiveryHeavyIndiaServiceable(body.country, body.postalCode, productLines);
@@ -523,7 +541,7 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
   }
 
   let result:
-    | { order: { id: string; orderNumber: string }; payment: { id: string }; cod: true }
+    | { order: { id: string; orderNumber: string }; payment: { id: string }; cod: true; venue?: boolean }
     | { order: { id: string; orderNumber: string }; payment: { id: string }; stripe: true }
     | { order: { id: string; orderNumber: string }; payment: { id: string }; paypal: true }
     | {
@@ -666,6 +684,7 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
       zone === "IN" &&
       triStateEnv(process.env.ENABLE_COD_CHECKOUT, true);
 
+    const useVenue = paymentMethod === "venue";
     const useStripe = paymentMethod === "stripe" && zone !== "IN";
     const usePayPal = paymentMethod === "paypal" && zone !== "IN";
 
@@ -678,6 +697,34 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
       e.statusCode = 400;
       e.code = "COD_NOT_ALLOWED";
       throw e;
+    }
+
+    if (useVenue) {
+      const payment = await tx.payment.create({
+        data: {
+          orderId: order.id,
+          provider: "COD",
+          amountInPaise: grandTotalInPaise,
+          currency: orderCurrency,
+          status: "PENDING",
+          rawPayload: { payAtVenue: true, placedAt: new Date().toISOString() } as object
+        }
+      });
+      await confirmStockTx(tx, order.id);
+      // Booked but unpaid: no invoice until staff mark the money as collected.
+      await tx.order.update({
+        where: { id: order.id },
+        data: { status: "PAID", paymentStatus: "PENDING", placedAt: new Date() }
+      });
+      await tx.orderStatusHistory.create({
+        data: {
+          orderId: order.id,
+          fromStatus: "PENDING_PAYMENT",
+          toStatus: "PAID",
+          reason: "Booked — pay at venue"
+        }
+      });
+      return { order, payment, cod: true as const, venue: true };
     }
 
     if (useCod) {
@@ -828,7 +875,8 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
   });
 
   if ("cod" in result && result.cod) {
-    await afterOrderPaid(result.order.id);
+    const venue = Boolean(result.venue);
+    await (venue ? afterVenueBooking(result.order.id) : afterOrderPaid(result.order.id));
     logger.info("checkout_cod_order_created", {
       orderId: result.order.id,
       orderNumber: result.order.orderNumber
@@ -838,7 +886,7 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
       orderNumber: result.order.orderNumber,
       amountInPaise: grandTotalInPaise,
       currency: orderCurrency,
-      paymentMethod: "cod",
+      paymentMethod: venue ? "venue" : "cod",
       paymentProvider: "COD",
       paymentId: result.payment.id,
       codConfirmed: true

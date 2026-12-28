@@ -3,7 +3,8 @@ import type { Request, Response, NextFunction } from "express";
 
 import {
   listCourseEnrollments,
-  listCoursesForEnrollmentFilter
+  listCoursesForEnrollmentFilter,
+  markVenuePaymentCollected
 } from "./enrollments.service";
 
 function parseStatus(raw: unknown): DigitalAccessStatus | "ALL" | undefined {
@@ -41,6 +42,28 @@ export async function courseEnrollmentsCourses(req: Request, res: Response, next
   try {
     const { courses, events } = await listCoursesForEnrollmentFilter();
     res.json({ success: true, data: { courses, events } });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function enrollmentMarkPaid(req: Request, res: Response, next: NextFunction) {
+  try {
+    const method = req.body?.method === "UPI" ? "UPI" : "CASH";
+    const result = await markVenuePaymentCollected(String(req.params.orderId), {
+      method,
+      staffEmail: req.authUser?.email ?? "unknown"
+    });
+    if (result !== "ok") {
+      const error = {
+        not_found: "This is not a pay-at-venue booking.",
+        already_paid: "This booking is already marked as paid.",
+        not_payable: "This booking was cancelled."
+      }[result];
+      res.status(result === "not_found" ? 404 : 409).json({ success: false, error, code: result.toUpperCase() });
+      return;
+    }
+    res.json({ success: true, data: { paid: true } });
   } catch (err) {
     next(err);
   }

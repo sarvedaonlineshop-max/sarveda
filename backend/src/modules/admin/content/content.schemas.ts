@@ -98,7 +98,8 @@ export const contentCreateSchema = z.object({
   enrollmentMode: optionalString,
   checkoutVariantSku: nullableString,
   eventLayout: eventLayoutSchema.optional(),
-  eventRoyal: eventRoyalSchema.optional()
+  eventRoyal: eventRoyalSchema.optional(),
+  allowPayAtVenue: z.boolean().optional()
 });
 
 export const contentUpdateSchema = contentCreateSchema.partial();

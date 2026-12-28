@@ -1,6 +1,11 @@
 import type { DigitalAccessStatus, Prisma } from "@prisma/client";
 
 import { prisma } from "../../config/db";
+import { isAccountingSalesPostingEnabled } from "../accounting/accounting-flag";
+import { postOrderPaidByIdentifier } from "../accounting/order-paid-posting.service";
+import { isPayAtVenuePayment } from "../events/pay-at-venue";
+import { ensureOrderInvoicePdf } from "../invoices/invoice.service";
+import { logger } from "../../config/logger";
 import { digitalPaymentOrderWhere } from "./live-order-filter";
 
 export type ListEnrollmentsParams = {
@@ -112,6 +117,7 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
         phone: true,
         status: true,
         paymentStatus: true,
+        payments: { select: { rawPayload: true } },
         grandTotalInPaise: true,
         currency: true,
         placedAt: true,
@@ -190,7 +196,8 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
           grandTotalInPaise: row.grandTotalInPaise,
           currency: row.currency,
           paymentStatus: row.paymentStatus,
-          orderStatus: row.status
+          orderStatus: row.status,
+          payAtVenue: row.payments.some(isPayAtVenuePayment)
         }
       };
     }),
@@ -243,4 +250,57 @@ export async function listCoursesForEnrollmentFilter() {
       enrollmentCount: e._count.bookings
     }))
   };
+}
+
+/** Record cash or UPI collected at the door for a pay-at-venue booking. */
+export async function markVenuePaymentCollected(
+  orderId: string,
+  input: { method: "CASH" | "UPI"; staffEmail: string }
+): Promise<"ok" | "not_found" | "already_paid" | "not_payable"> {
+  const order = await prisma.order.findFirst({
+    where: { id: orderId, deletedAt: null },
+    include: { payments: true }
+  });
+  const payment = order?.payments.find(isPayAtVenuePayment);
+  if (!order || !payment) return "not_found";
+  if (order.status === "CANCELLED" || order.status === "REFUNDED") return "not_payable";
+
+  const claimed = await prisma.$transaction(async (tx) => {
+    // Guarded on PENDING so two staff tapping at once record the money only once.
+    const updated = await tx.payment.updateMany({
+      where: { id: payment.id, status: "PENDING" },
+      data: {
+        status: "CAPTURED",
+        rawPayload: {
+          ...(payment.rawPayload as object),
+          collected: { method: input.method, by: input.staffEmail, at: new Date().toISOString() }
+        }
+      }
+    });
+    if (!updated.count) return false;
+    await tx.order.update({
+      where: { id: order.id },
+      data: { paymentStatus: "CAPTURED", afterPaidRanAt: new Date() }
+    });
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId: order.id,
+        fromStatus: order.status,
+        toStatus: order.status,
+        reason: `Collected at venue (${input.method}) by ${input.staffEmail}`
+      }
+    });
+    return true;
+  });
+  if (!claimed) return "already_paid";
+
+  void ensureOrderInvoicePdf(order.id).catch((err) =>
+    logger.error("venue_payment_invoice_failed", { orderId: order.id, err })
+  );
+  if (isAccountingSalesPostingEnabled()) {
+    await postOrderPaidByIdentifier({ orderId: order.id }).catch((err) =>
+      logger.error("venue_payment_posting_failed", { orderId: order.id, err })
+    );
+  }
+  return "ok";
 }

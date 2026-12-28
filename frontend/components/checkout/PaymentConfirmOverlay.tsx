@@ -2,14 +2,16 @@
 
 type Props = {
   open: boolean;
-  mode: "razorpay" | "cod" | "stripe" | "paypal";
+  mode: "razorpay" | "cod" | "stripe" | "paypal" | "venue";
 };
 
 export function PaymentConfirmOverlay({ open, mode }: Props) {
   if (!open) return null;
 
   const copy =
-    mode === "cod"
+    mode === "venue"
+      ? { title: "Booking your place", hint: "Saving your registration. This only takes a moment." }
+      : mode === "cod"
       ? { title: "Placing your order", hint: "Saving your COD order — this only takes a moment." }
       : { title: "Confirming your payment", hint: "Please stay on this page while we verify the payment." };
 

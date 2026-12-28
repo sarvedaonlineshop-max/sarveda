@@ -106,6 +106,7 @@ export type ContentCreateBody = {
   /** Events only: optional root URL such as NewYear2027. Empty keeps /event/[slug]. */
   publicPath?: string | null;
   eventLayout?: "STANDARD" | "ROYAL";
+  allowPayAtVenue?: boolean;
   eventRoyal?: {
     eyebrow: string;
     tagline: string;

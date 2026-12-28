@@ -174,7 +174,9 @@ function eventApi(email: string | null | undefined, method: string, path: string
 }
 
 function enrollmentApi(email: string | null | undefined, method: string, path: string): boolean {
-  if (!staffSeesEnrollments(email) || method !== "GET") return false;
+  if (!staffSeesEnrollments(email)) return false;
+  if (method === "POST") return /^\/api\/admin\/enrollments\/[0-9a-f-]{36}\/mark-paid$/i.test(path);
+  if (method !== "GET") return false;
   return path === "/api/admin/enrollments" || path === "/api/admin/enrollments/courses";
 }
 

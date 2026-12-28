@@ -272,7 +272,7 @@ export function OrderHistoryCard({ order, accountEmail, shipToName }: Props) {
 
         <InfoRow emoji={isCod ? "💵" : "💳"} label="Payment mode">
           <div>
-            <p>{isCod ? "Cash on delivery" : `Paid online via ${paymentProviderLabel(order.paymentProvider)}`}</p>
+            <p>{order.payAtVenue ? "Pay at venue" : isCod ? "Cash on delivery" : `Paid online via ${paymentProviderLabel(order.paymentProvider)}`}</p>
             {!isCod && order.paymentReference ? <p className="mt-0.5 font-mono text-xs text-brand-muted">Ref: {order.paymentReference}</p> : null}
           </div>
           {status.key === "refunded" ? <span className="mt-1 block text-xs text-[#633806]">Amount refunded to source</span> : null}
@@ -315,14 +315,14 @@ export function OrderHistoryCard({ order, accountEmail, shipToName }: Props) {
                   {breakdown?.shippingInPaise != null ? <CostLine label="Shipping" amountInPaise={breakdown.shippingInPaise} currency={order.currency} /> : null}
                   {breakdown?.discountInPaise != null && breakdown.discountInPaise !== 0 ? <CostLine label="Discount" amountInPaise={breakdown.discountInPaise} currency={order.currency} negative /> : null}
                   <div className="my-2 border-t border-brand-cream-dark/60" />
-                  <CostLine label={isCod ? "Grand total (COD)" : "Grand total"} amountInPaise={order.grandTotalInPaise} currency={order.currency} strong />
+                  <CostLine label={isCod && !order.payAtVenue ? "Grand total (COD)" : "Grand total"} amountInPaise={order.grandTotalInPaise} currency={order.currency} strong />
                   {breakdown?.gstIncludedInPaise != null ? (
                     <p className="mt-1 text-xs text-brand-muted">GST included: {formatMinorFromPaise(breakdown.gstIncludedInPaise, order.currency)}{breakdown.gstRateLabel ? ` (${breakdown.gstRateLabel})` : ""}</p>
                   ) : null}
                 </div>
               ) : (
                 <div className="mt-2">
-                  <CostLine label={isCod ? "Grand total (COD)" : "Grand total"} amountInPaise={order.grandTotalInPaise} currency={order.currency} strong />
+                  <CostLine label={isCod && !order.payAtVenue ? "Grand total (COD)" : "Grand total"} amountInPaise={order.grandTotalInPaise} currency={order.currency} strong />
                   <p className="mt-1 text-xs italic text-brand-muted">Detailed split-up coming soon.</p>
                 </div>
               )}

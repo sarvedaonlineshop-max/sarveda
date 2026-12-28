@@ -1,3 +1,4 @@
+import { unpaidVenueOrderWhere } from "../events/pay-at-venue";
 import type { OrderStatus, Payment, PaymentProvider, PaymentStatus } from "@prisma/client";
 
 import { prisma } from "../../config/db";
@@ -175,6 +176,7 @@ export async function findOrderDiscoveryCandidates(opts: {
     deletedAt: null,
     placedAt: { not: null as null },
     status: { in: paidStatuses },
+    NOT: unpaidVenueOrderWhere(),
     ...(opts.orderId ? { id: opts.orderId } : {}),
     ...(opts.orderNumber ? { orderNumber: opts.orderNumber.trim() } : {}),
     ...(!opts.orderId && !opts.orderNumber && opts.since && opts.until

@@ -38,6 +38,7 @@ import { auditSarvedaVariant, computeZohoSyncSummary, listZohoOnlyItems } from "
 import type { ZohoItemAuditRow } from "../zoho/zoho-sync-types";
 import { shopCatalogProductWhere, shopInventoryWhere } from "../../utils/shop-catalog";
 import { excludeCoursePaymentOrders, liveAdminOrderWhere } from "./live-order-filter";
+import { unpaidVenueOrderWhere } from "../events/pay-at-venue";
 import {
   getReservedStockSummary,
   listReservedMismatches,
@@ -339,7 +340,8 @@ export async function dashboard(_req: Request, res: Response, next: NextFunction
 
     const lastMonthStart = startOfMonthKolkata(new Date(monthStart.getTime() - 86_400_000));
     const confirmedWhere: Prisma.OrderWhereInput = {
-      status: { in: ["PAID", "PROCESSING", "PACKED", "SHIPPED", "DELIVERED"] }
+      status: { in: ["PAID", "PROCESSING", "PACKED", "SHIPPED", "DELIVERED"] },
+      NOT: unpaidVenueOrderWhere()
     };
     const windowWhere = (from: Date, to: Date): Prisma.OrderWhereInput => ({
       AND: [

@@ -1,3 +1,4 @@
+import { isUnpaidVenueOrder } from "../events/pay-at-venue";
 import nodemailer from "nodemailer";
 
 import { prisma } from "../../config/db";
@@ -905,7 +906,8 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
           }
         }
       },
-      addresses: { take: 2 }
+      addresses: { take: 2 },
+      payments: { select: { rawPayload: true } }
     }
   });
   if (!order) return;
@@ -930,13 +932,14 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
   const total = formatOrderTotal(order.grandTotalInPaise, order.currency);
   const firstName = customerFirstName(order);
   const eventUrl = event?.slug ? `${siteBaseUrl()}/event/${event.slug}` : `${siteBaseUrl()}/events`;
+  const amountLabel = isUnpaidVenueOrder(order) ? "To pay at the venue" : "Amount paid";
   const greeting = `Dear ${escapeHtml(firstName)},`;
   const lines = [
     `Your registration for <strong>${escapeHtml(eventTitle)}</strong> is confirmed.`,
     when ? `When: ${escapeHtml(when)} IST` : "",
     venue ? `Where: ${escapeHtml(venue)}` : "",
     `People: <strong>${eventItem?.qtyOrdered ?? 1}</strong>`,
-    `Amount paid: <strong>${escapeHtml(total)}</strong>`,
+    `${amountLabel}: <strong>${escapeHtml(total)}</strong>`,
     `Registration reference: <strong>${escapeHtml(order.orderNumber)}</strong>`,
     "We look forward to seeing you. If you have any questions, reply to this email or message us on WhatsApp."
   ].filter(Boolean);
@@ -954,7 +957,7 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
     when ? `When: ${when} IST` : "",
     venue ? `Where: ${venue}` : "",
     `People: ${eventItem?.qtyOrdered ?? 1}`,
-    `Amount paid: ${total}`,
+    `${amountLabel}: ${total}`,
     `Registration reference: ${order.orderNumber}`,
     eventUrl
   ]

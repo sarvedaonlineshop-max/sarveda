@@ -72,6 +72,7 @@ export function contentStatusOptions(type: AdminContentType): { value: string; l
 
 export type ContentFormValues = {
   eventLayout: EventLayout;
+  allowPayAtVenue: boolean;
   eventRoyal: RoyalContent;
   title: string;
   slug: string;
@@ -113,6 +114,7 @@ export type ContentFormValues = {
 
 export const emptyContentForm: ContentFormValues = {
   eventLayout: "STANDARD",
+  allowPayAtVenue: false,
   eventRoyal: emptyRoyalContent(),
   title: "",
   slug: "",
@@ -185,6 +187,7 @@ export function itemToFormValues(type: AdminContentType, item: Record<string, un
 
   const base: ContentFormValues = {
     eventLayout: eventLayoutOf(item.extra),
+    allowPayAtVenue: (item.extra as { allowPayAtVenue?: unknown } | null | undefined)?.allowPayAtVenue === true,
     eventRoyal: royalContentOf(item.extra),
     title,
     slug: (item.slug as string) ?? "",
@@ -475,6 +478,7 @@ export function formValuesToPayload(type: AdminContentType, values: ContentFormV
     base.priceUsdCents = priceUsdCents;
     base.publicPath = values.publicPath.trim() || null;
     base.eventLayout = values.eventLayout;
+    base.allowPayAtVenue = values.allowPayAtVenue;
     base.eventRoyal = cleanRoyalContent(values.eventRoyal);
     base.enrollmentMode = values.courseIsFree || priceInPaise <= 0 ? "ENQUIRY" : values.enrollmentMode;
   } else {

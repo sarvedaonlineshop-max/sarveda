@@ -66,6 +66,7 @@ export type OrderPublic = {
   paymentStatus: string;
   paymentProvider?: string | null;
   isCod?: boolean;
+  payAtVenue?: boolean;
   subtotalInPaise: number;
   discountInPaise: number;
   shippingInPaise: number;
@@ -107,6 +108,7 @@ export type OrderSummary = {
   paymentStatus: string;
   paymentProvider?: string | null;
   isCod?: boolean;
+  payAtVenue?: boolean;
   grandTotalInPaise: number;
   currency: string;
   createdAt: string;

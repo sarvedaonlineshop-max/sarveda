@@ -1,5 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
 
+import { prisma } from "../../config/db";
+import { resolveCartContext } from "../cart/cart.service";
+import { PAY_AT_VENUE_MAX_PEOPLE, payAtVenueBlocker } from "../events/pay-at-venue";
 import { createCheckoutOrder, resumePendingCheckout } from "./checkout.service";
 import type { CreateOrderBody } from "./schemas";
 import { shippingEnv } from "../../config/env";
@@ -17,6 +20,26 @@ export async function createOrder(req: Request, res: Response, next: NextFunctio
     }
     const data = await createCheckoutOrder(req, body);
     res.status(201).json({ success: true, data });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function payAtVenueOptions(req: Request, res: Response, next: NextFunction) {
+  try {
+    const { cartId } = await resolveCartContext(req, "read");
+    const lines = cartId
+      ? await prisma.cartItem.findMany({
+          where: { cartId },
+          select: { quantity: true, digitalOffer: { select: { kind: true, eventId: true } } }
+        })
+      : [];
+    const events = await prisma.event.findMany({
+      where: { id: { in: lines.flatMap((l) => (l.digitalOffer?.eventId ? [l.digitalOffer.eventId] : [])) } },
+      select: { id: true, extra: true, startDate: true, endDate: true }
+    });
+    const reason = payAtVenueBlocker(lines, events);
+    res.json({ success: true, data: { allowed: !reason, maxPeople: PAY_AT_VENUE_MAX_PEOPLE } });
   } catch (err) {
     next(err);
   }
