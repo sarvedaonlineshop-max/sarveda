@@ -164,14 +164,17 @@ export function CartDrawer({ open, onClose }: Props) {
                     <span className="font-normal text-stone-400"> / unit</span>
                   </p>
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {line.isDigital || line.digitalOfferId ? null : (
+                    {(line.isDigital || line.digitalOfferId) && line.variantLabel !== "Event" ? null : (
                     <div className="flex items-center rounded-xl border border-stone-200 bg-stone-50">
                       <button
                         type="button"
                         disabled={!!busy}
                         className="flex h-11 min-w-[44px] items-center justify-center text-lg text-stone-700 hover:bg-stone-100 disabled:opacity-50"
                         aria-label="Decrease quantity"
-                        onClick={() => void setQty(line, line.quantity - 1)}
+                        onClick={() => {
+                          if (line.variantLabel === "Event" && line.quantity <= 1) return;
+                          void setQty(line, line.quantity - 1);
+                        }}
                       >
                         −
                       </button>

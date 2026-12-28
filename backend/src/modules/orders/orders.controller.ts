@@ -724,7 +724,7 @@ export async function reorderCancelledPublic(req: Request, res: Response, next: 
         if (line.digitalOfferId) {
           await addCartItem(cartId, {
             digitalOfferId: line.digitalOfferId,
-            quantity: 1
+            quantity: line.skuSnapshot.startsWith("EVENT-") ? Math.min(20, Math.max(1, line.qtyOrdered)) : 1
           });
           restored.push(line.nameSnapshot);
           continue;

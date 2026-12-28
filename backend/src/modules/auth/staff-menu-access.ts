@@ -38,6 +38,11 @@ export function staffSeesEvents(email: string | null | undefined): boolean {
   return norm(email) === "varun@sarveda.com";
 }
 
+/** Varun can open course and event registrations. */
+export function staffSeesEnrollments(email: string | null | undefined): boolean {
+  return norm(email) === "varun@sarveda.com";
+}
+
 export function staffMenuHome(email: string | null | undefined): string | null {
   switch (staffMenuKind(email)) {
     case "catalog":
@@ -95,6 +100,7 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
   const events =
     staffSeesEvents(email) &&
     (under(path, "/admin/content/events") || (path === "/admin/content" && type === "events"));
+  const enrollments = staffSeesEnrollments(email) && under(path, "/admin/enrollments");
   const products = under(path, "/admin/products");
   const tasks = under(path, "/admin/tasks");
   const profile = under(path, "/admin/profile");
@@ -106,6 +112,7 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
     courses ||
     mentors ||
     events ||
+    enrollments ||
     products ||
     tasks ||
     profile ||
@@ -166,6 +173,11 @@ function eventApi(email: string | null | undefined, method: string, path: string
   return method === "POST" && path === "/api/admin/media/upload";
 }
 
+function enrollmentApi(email: string | null | undefined, method: string, path: string): boolean {
+  if (!staffSeesEnrollments(email) || method !== "GET") return false;
+  return path === "/api/admin/enrollments" || path === "/api/admin/enrollments/courses";
+}
+
 /** API gate. Unlisted staff are allowed through. */
 export function staffAdminRequestAllowed(email: string | null | undefined, method: string, rawPath: string): boolean {
   const kind = staffMenuKind(email);
@@ -192,7 +204,13 @@ export function staffAdminRequestAllowed(email: string | null | undefined, metho
     return false;
   }
 
-  if (productApi(verb, path) || courseApi(verb, path) || mentorApi(verb, path) || eventApi(email, verb, path)) {
+  if (
+    productApi(verb, path) ||
+    courseApi(verb, path) ||
+    mentorApi(verb, path) ||
+    eventApi(email, verb, path) ||
+    enrollmentApi(email, verb, path)
+  ) {
     return true;
   }
   if (kind === "orders-desk") {

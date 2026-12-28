@@ -170,6 +170,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     async (lineKey: string) => {
       const line = itemsRef.current.find((i) => cartLineKey(i) === lineKey);
       if (!line) return;
+      if (line.variantLabel === "Event" && line.quantity <= 1) return;
       try {
         await setLineQuantity(line, line.quantity - 1);
       } catch (err) {

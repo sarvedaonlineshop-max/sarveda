@@ -265,7 +265,7 @@ export default function AdminEnrollmentsPage() {
               <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "920px" }}>
                 <thead>
                   <tr style={{ borderBottom: "2px solid #f0ece6" }}>
-                    {["Participant", "Course / Event", "Registered", "Order", "Paid", "Status"].map((h) => (
+                    {["Participant", "Course / Event", "Qty", "Registered", "Order", "Paid", "Status"].map((h) => (
                       <th key={h} style={thSt}>
                         {h}
                       </th>
@@ -316,6 +316,7 @@ export default function AdminEnrollmentsPage() {
                           {row.course.title}
                         </Link>
                       </td>
+                      <td style={{ ...tdSt, fontVariantNumeric: "tabular-nums" }}>{row.quantity ?? 1}</td>
                       <td style={{ ...tdSt, fontSize: "12px", color: "var(--admin-text-muted, #8a7060)", whiteSpace: "nowrap" }}>
                         {formatWhen(row.enrolledAt)}
                       </td>

@@ -93,7 +93,7 @@ export function EventDetailView({ event }: { event: EventDetail }) {
           </div>
 
           <aside className="lg:sticky lg:top-24 lg:self-start">
-            <CourseEnrollActions item={event} pathPrefix="event" payLabel="Register" />
+            <CourseEnrollActions item={event} pathPrefix="event" payLabel="Register Now" />
             <p className="mt-4 text-center text-sm text-stone-500">
               <Link href="/events" className="text-amber-800 underline hover:text-amber-900">
                 ← All events

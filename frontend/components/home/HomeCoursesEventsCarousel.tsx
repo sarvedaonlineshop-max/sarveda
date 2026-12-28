@@ -412,7 +412,7 @@ export function HomeCoursesEventsCarousel({ courses, events }: Props) {
             href="/courses"
             className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-full bg-brand-gold px-8 text-sm font-semibold tracking-wide text-white transition-colors hover:bg-[#a37934]"
           >
-            View All Courses
+            View All Courses and Events
             <span aria-hidden>→</span>
           </Link>
         </div>

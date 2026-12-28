@@ -19,7 +19,8 @@ export function CartLineQuantity({ line, size = "md", showDeleteAtOne = false }:
   const atMin = line.quantity <= 1;
   const atMax = !line.dropShipEnabled && line.maxQuantity != null && line.quantity >= line.maxQuantity;
 
-  if (line.isDigital || line.digitalOfferId) {
+  const eventSeats = line.variantLabel === "Event" && Boolean(line.digitalOfferId || line.isDigital);
+  if ((line.isDigital || line.digitalOfferId) && !eventSeats) {
     return (
       <p className="text-xs font-medium text-brand-muted" role="status">
         Qty 1
@@ -47,7 +48,7 @@ export function CartLineQuantity({ line, size = "md", showDeleteAtOne = false }:
       <div className={shellClass}>
         <button
           type="button"
-          disabled={busy}
+          disabled={busy || (eventSeats && atMin && !showDeleteAtOne)}
           className={btnClass}
           aria-label={atMin && showDeleteAtOne ? "Remove from cart" : "Decrease quantity"}
           onClick={() => {
@@ -80,7 +81,7 @@ export function CartLineQuantity({ line, size = "md", showDeleteAtOne = false }:
       </div>
       {atMax && line.maxQuantity != null ? (
         <p className="mt-1.5 text-xs font-medium text-amber-800" role="status">
-          Only {line.maxQuantity} available
+          {eventSeats ? `Up to ${line.maxQuantity} people` : `Only ${line.maxQuantity} available`}
         </p>
       ) : null}
     </div>

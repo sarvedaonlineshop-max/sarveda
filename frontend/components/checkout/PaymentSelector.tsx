@@ -595,7 +595,11 @@ export function PaymentSelector({
                 {item.variantLabel ? (
                   <p className="text-xs text-brand-muted">{item.variantLabel}</p>
                 ) : null}
-                <p className="text-xs text-brand-muted">Qty {item.quantity}</p>
+                <p className="text-xs text-brand-muted">
+                  {item.variantLabel === "Event" && item.digitalOfferId
+                    ? `${item.quantity} ${item.quantity === 1 ? "person" : "people"}`
+                    : `Qty ${item.quantity}`}
+                </p>
               </div>
               <p className="shrink-0 font-medium text-brand-ink">
                 {item.priceUnavailable

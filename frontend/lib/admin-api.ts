@@ -759,6 +759,7 @@ export type CourseEnrollmentRow = {
   enrolledAt: string;
   user: { id: string; email: string; name: string | null; phone: string | null };
   course: { id: string; slug: string; title: string };
+  quantity?: number;
   order: {
     id: string;
     orderNumber: string;

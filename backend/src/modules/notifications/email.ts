@@ -935,6 +935,7 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
     `Your registration for <strong>${escapeHtml(eventTitle)}</strong> is confirmed.`,
     when ? `When: ${escapeHtml(when)} IST` : "",
     venue ? `Where: ${escapeHtml(venue)}` : "",
+    `People: <strong>${eventItem?.qtyOrdered ?? 1}</strong>`,
     `Amount paid: <strong>${escapeHtml(total)}</strong>`,
     `Registration reference: <strong>${escapeHtml(order.orderNumber)}</strong>`,
     "We look forward to seeing you. If you have any questions, reply to this email or message us on WhatsApp."
@@ -952,6 +953,7 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
     `Your registration for ${eventTitle} is confirmed.`,
     when ? `When: ${when} IST` : "",
     venue ? `Where: ${venue}` : "",
+    `People: ${eventItem?.qtyOrdered ?? 1}`,
     `Amount paid: ${total}`,
     `Registration reference: ${order.orderNumber}`,
     eventUrl

@@ -23,6 +23,18 @@ import { currencyForZone, zoneFromCountry } from "../shipping/shippingRates.serv
 import { rekeyGuestJourney, syncCartPresence } from "../shopper/shopper-journey";
 
 const CART_HEADER = "x-sarveda-cart-session";
+/** Event tickets can cover more than one person. Courses stay at one seat. */
+export const EVENT_SEAT_MAX = 20;
+
+function digitalSeatLimit(kind: string | null | undefined): number {
+  return kind === "EVENT" ? EVENT_SEAT_MAX : 1;
+}
+
+function digitalSeatQuantity(kind: string | null | undefined, quantity: number): number {
+  const limit = digitalSeatLimit(kind);
+  if (!Number.isFinite(quantity) || quantity < 1) return 1;
+  return Math.min(limit, Math.floor(quantity));
+}
 
 /** Reset abandoned-cart email flag when shopper changes the cart. */
 async function markCartMutated(cartId: string): Promise<void> {
@@ -70,6 +82,7 @@ export async function mergeGuestCartIntoUser(
         where: { id: item.digitalOfferId }
       });
       if (!offer || offer.saleInPaise <= 0) continue;
+      const quantity = digitalSeatQuantity(offer.kind, item.quantity);
       await prisma.cartItem.upsert({
         where: {
           cartId_digitalOfferId: { cartId: userCartId, digitalOfferId: item.digitalOfferId }
@@ -78,9 +91,9 @@ export async function mergeGuestCartIntoUser(
           cartId: userCartId,
           digitalOfferId: item.digitalOfferId,
           variantId: null,
-          quantity: 1
+          quantity
         },
-        update: { quantity: 1 }
+        update: { quantity }
       });
       continue;
     }
@@ -330,7 +343,7 @@ export async function getCartPayload(
           unitPriceInPaise: 0,
           variantLabel: offer.kind === "COURSE" ? "Course" : "Event",
           primaryImageUrl: offer.imageUrl,
-          maxQuantity: 1,
+          maxQuantity: digitalSeatLimit(offer.kind),
           dropShipEnabled: false,
           warehouseAvailable: null,
           isDigital: true,
@@ -350,7 +363,7 @@ export async function getCartPayload(
         unitPriceInPaise: price,
         variantLabel: offer.kind === "COURSE" ? "Course" : "Event",
         primaryImageUrl: offer.imageUrl,
-        maxQuantity: 1,
+        maxQuantity: digitalSeatLimit(offer.kind),
         dropShipEnabled: false,
         warehouseAvailable: null,
         isDigital: true
@@ -492,11 +505,8 @@ export async function addCartItem(
         cartId_digitalOfferId: { cartId, digitalOfferId: offer.id }
       }
     });
-    // Register / Pay again should continue to checkout when the seat is already in the cart.
-    if ((existing?.quantity ?? 0) >= 1) {
-      return;
-    }
-    if (quantity > 1) {
+    const seatQty = digitalSeatQuantity(offer.kind, quantity);
+    if (offer.kind !== "EVENT" && quantity > 1) {
       const e = new Error("Digital items are limited to quantity 1") as Error & {
         statusCode: number;
         code: string;
@@ -505,13 +515,28 @@ export async function addCartItem(
       e.code = "DIGITAL_QTY";
       throw e;
     }
+    if (offer.kind === "EVENT" && quantity > seatQty) {
+      const e = new Error(`Event seats are limited to ${seatQty}`) as Error & {
+        statusCode: number;
+        code: string;
+      };
+      e.statusCode = 400;
+      e.code = "DIGITAL_QTY";
+      throw e;
+    }
+
+    // Register / Pay again should continue to checkout when the seat is already in the cart.
+    // Event seats can still be changed to the count chosen on the event page.
+    if (offer.kind !== "EVENT" && (existing?.quantity ?? 0) >= 1) {
+      return;
+    }
 
     await prisma.cartItem.upsert({
       where: {
         cartId_digitalOfferId: { cartId, digitalOfferId: offer.id }
       },
-      create: { cartId, digitalOfferId: offer.id, quantity: 1, variantId: null },
-      update: { quantity: 1 }
+      create: { cartId, digitalOfferId: offer.id, quantity: seatQty, variantId: null },
+      update: { quantity: seatQty }
     });
     await markCartMutated(cartId);
     return;
@@ -620,7 +645,21 @@ export async function updateCartItemQuantity(
       await markCartMutated(cartId);
       return;
     }
-    if (quantity > 1) {
+    const row = await prisma.cartItem.findUnique({
+      where: {
+        cartId_digitalOfferId: { cartId, digitalOfferId: input.digitalOfferId }
+      },
+      include: { digitalOffer: { select: { kind: true } } }
+    });
+    if (!row) {
+      const e = new Error("Cart line not found") as Error & { statusCode: number; code: string };
+      e.statusCode = 404;
+      e.code = "NOT_FOUND";
+      throw e;
+    }
+    const kind = row.digitalOffer?.kind ?? "COURSE";
+    const seatQty = digitalSeatQuantity(kind, quantity);
+    if (kind !== "EVENT" && quantity > 1) {
       const e = new Error("Digital items are limited to quantity 1") as Error & {
         statusCode: number;
         code: string;
@@ -629,22 +668,20 @@ export async function updateCartItemQuantity(
       e.code = "DIGITAL_QTY";
       throw e;
     }
-    const row = await prisma.cartItem.findUnique({
-      where: {
-        cartId_digitalOfferId: { cartId, digitalOfferId: input.digitalOfferId }
-      }
-    });
-    if (!row) {
-      const e = new Error("Cart line not found") as Error & { statusCode: number; code: string };
-      e.statusCode = 404;
-      e.code = "NOT_FOUND";
+    if (kind === "EVENT" && quantity > seatQty) {
+      const e = new Error(`Event seats are limited to ${seatQty}`) as Error & {
+        statusCode: number;
+        code: string;
+      };
+      e.statusCode = 400;
+      e.code = "DIGITAL_QTY";
       throw e;
     }
     await prisma.cartItem.update({
       where: {
         cartId_digitalOfferId: { cartId, digitalOfferId: input.digitalOfferId }
       },
-      data: { quantity: 1 }
+      data: { quantity: seatQty }
     });
     await markCartMutated(cartId);
     return;

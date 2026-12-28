@@ -36,7 +36,8 @@ const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim() || "";
  * Invisible honeypot + form timing + optional Cloudflare Turnstile.
  * Include `antiSpamPayload()` in every enquiry/contact JSON body.
  */
-export function useEnquiryAntiSpam() {
+export function useEnquiryAntiSpam(options: { quiet?: boolean } = {}) {
+  const quiet = options.quiet === true;
   const formOpenedAt = useRef(Date.now());
   const [turnstileToken, setTurnstileToken] = useState("");
   const [scriptReady, setScriptReady] = useState(false);
@@ -66,7 +67,7 @@ export function useEnquiryAntiSpam() {
         "error-callback": () => setTurnstileToken(""),
         theme: "light",
         size: "flexible",
-        appearance: "always"
+        appearance: quiet ? "interaction-only" : "always"
       });
     } catch {
       /* ignore render races */
@@ -81,7 +82,7 @@ export function useEnquiryAntiSpam() {
         widgetIdRef.current = null;
       }
     };
-  }, [scriptReady, widgetHostId]);
+  }, [scriptReady, widgetHostId, quiet]);
 
   function antiSpamPayload(): EnquiryAntiSpamPayload {
     return {
@@ -115,11 +116,13 @@ export function useEnquiryAntiSpam() {
       <Script
         src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit"
         strategy="afterInteractive"
-        onLoad={() => setScriptReady(true)}
+        onReady={() => setScriptReady(true)}
       />
-      <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
-        Security check
-      </p>
+      {quiet ? null : (
+        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-stone-500">
+          Security check
+        </p>
+      )}
       <div id={widgetHostId} className="cf-turnstile-host w-full min-w-0 max-w-full overflow-hidden" />
     </div>
   ) : null;

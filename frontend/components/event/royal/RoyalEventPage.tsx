@@ -419,7 +419,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
                 </ul>
               ) : null}
               <div className={`${styles.register} mt-7 text-left`}>
-                <CourseEnrollActions item={event} pathPrefix="event" payLabel="Register" embedded registrationClosed={ended} />
+                <CourseEnrollActions item={event} pathPrefix="event" payLabel="Register Now" embedded registrationClosed={ended} />
               </div>
             </div>
           </div>

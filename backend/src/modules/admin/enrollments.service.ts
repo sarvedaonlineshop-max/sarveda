@@ -141,6 +141,7 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
           take: 1,
           select: {
             nameSnapshot: true,
+            qtyOrdered: true,
             digitalOffer: {
               select: {
                 kind: true,
@@ -182,6 +183,7 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
           slug: offering?.slug ?? "",
           title: offering?.title ?? row.items[0]?.nameSnapshot ?? (kind === "event" ? "Event" : "Course")
         },
+        quantity: row.items[0]?.qtyOrdered ?? 1,
         order: {
           id: row.id,
           orderNumber: row.orderNumber,

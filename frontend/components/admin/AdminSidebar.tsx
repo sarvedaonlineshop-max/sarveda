@@ -41,7 +41,7 @@ import { useAdminUser, useIsSuperAdmin } from "@/components/admin/AdminUserConte
 import { deskOnlyAdminHome, isDeskOnlyAdmin } from "@/lib/desk-only-access";
 import { isReportsOnlyAdmin, reportsOnlyAdminHome } from "@/lib/reports-only-access";
 import { canSeeGeneralPurchaseOrders } from "@/lib/purchases-api";
-import { staffMenuHome, staffMenuKind, staffSeesDashboard, staffSeesEvents } from "@/lib/staff-menu-access";
+import { staffMenuHome, staffMenuKind, staffSeesDashboard, staffSeesEnrollments, staffSeesEvents } from "@/lib/staff-menu-access";
 import { adminTheme as t } from "@/lib/admin-theme";
 import {
   applySidebarHover,
@@ -260,6 +260,7 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
     const inventory = primaryNav.find((item) => item.href === "/admin/inventory");
     const courses = primaryNav.find((item) => item.href.includes("type=courses"));
     const events = primaryNav.find((item) => item.href.includes("type=events"));
+    const enrollments = primaryNav.find((item) => item.href === "/admin/enrollments");
     const mentors = secondaryNav.find((item) => item.href === "/admin/mentors");
     return (
       <NavGroup label="Main Menu">
@@ -287,6 +288,9 @@ function SidebarNav({ onNavigate }: { onNavigate?: () => void }) {
         ) : null}
         {staffSeesEvents(adminUser?.email) && events ? (
           <NavLink item={events} {...linkProps} contentType={contentType} />
+        ) : null}
+        {staffSeesEnrollments(adminUser?.email) && enrollments ? (
+          <NavLink item={enrollments} {...linkProps} />
         ) : null}
         <AdminProfileSidebarLink onNavigate={onNavigate} />
         {menuKind === "orders-desk" && inventory ? (

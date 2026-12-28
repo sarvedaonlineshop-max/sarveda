@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { cartAddDigital } from "@/lib/cart-api";
+import { cartAddDigital, cartGet } from "@/lib/cart-api";
 import { submitCourseEnquiry } from "@/lib/course-enquiry";
 import { buildCourseEnquiryMessage, buildEnquiryWhatsAppUrl } from "@/lib/enquiry";
 import { coursePriceForZone } from "@/lib/course-price";
@@ -43,6 +43,8 @@ export function CourseEnrollActions({
   const [emailSending, setEmailSending] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
   const [batchLabel, setBatchLabel] = useState<string | null>(null);
+  const [seats, setSeats] = useState(1);
+  const eventSeatMax = 20;
   const { honeypot, turnstile, antiSpamPayload, resetTurnstile, turnstileReady } =
     useEnquiryAntiSpam();
 
@@ -65,9 +67,28 @@ export function CourseEnrollActions({
     return () => window.removeEventListener(COURSE_BATCH_EVENT, onBatch);
   }, [course.slug, pathPrefix]);
   useEffect(() => {
+    if (pathPrefix !== "course") return;
     const base = buildCourseEnquiryMessage(course.title);
     setEnquiryMessage(batchLabel ? `${base} I want to enroll for ${batchLabel}.` : base);
-  }, [course.title, batchLabel]);
+  }, [course.title, batchLabel, pathPrefix]);
+  useEffect(() => {
+    if (pathPrefix !== "event") return;
+    let cancelled = false;
+    void cartGet()
+      .then((cart) => {
+        if (cancelled) return;
+        const line = cart.items.find(
+          (item) => item.variantLabel === "Event" && item.productSlug === course.slug
+        );
+        if (line && line.quantity >= 1) setSeats((n) => (n === 1 ? Math.min(eventSeatMax, line.quantity) : n));
+      })
+      .catch(() => {
+        /* Cart is optional before the first Register Now. */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [course.slug, pathPrefix]);
   const showPay =
     !registrationClosed &&
     (course.enrollmentMode === "CHECKOUT" || course.enrollmentMode === "BOTH") &&
@@ -99,8 +120,9 @@ export function CourseEnrollActions({
       if (!prepRes.ok || !digitalOfferId) {
         throw new Error(prepJson.error || "prepare-checkout failed");
       }
+      const quantity = pathPrefix === "event" ? seats : 1;
       try {
-        await cartAddDigital(digitalOfferId, 1);
+        await cartAddDigital(digitalOfferId, quantity);
       } catch (err) {
         const message = err instanceof Error ? err.message : "";
         if (!/limited to quantity 1/i.test(message)) throw err;
@@ -198,6 +220,33 @@ export function CourseEnrollActions({
             <p className="mb-3 text-sm text-stone-600">Choose a date from the schedule to enroll.</p>
           ) : null}
 
+          {showPay && pathPrefix === "event" ? (
+            <div className={`flex items-center gap-3 pb-4 ${embedded ? "justify-center" : "pt-4"}`}>
+              <span className="text-sm font-medium text-stone-700">People</span>
+              <div className="inline-flex items-center rounded-full border border-stone-300 bg-white">
+                <button
+                  type="button"
+                  aria-label="Fewer people"
+                  disabled={seats <= 1 || loading}
+                  onClick={() => setSeats((n) => Math.max(1, n - 1))}
+                  className="flex h-10 w-10 items-center justify-center text-lg text-stone-800 disabled:opacity-40"
+                >
+                  −
+                </button>
+                <span className="min-w-[2rem] text-center text-sm font-semibold tabular-nums">{seats}</span>
+                <button
+                  type="button"
+                  aria-label="More people"
+                  disabled={seats >= eventSeatMax || loading}
+                  onClick={() => setSeats((n) => Math.min(eventSeatMax, n + 1))}
+                  className="flex h-10 w-10 items-center justify-center text-lg text-stone-800 disabled:opacity-40"
+                >
+                  +
+                </button>
+              </div>
+            </div>
+          ) : null}
+
           <div className={`flex flex-col gap-3 ${embedded ? "" : "mt-5 sm:flex-row sm:flex-wrap"}`}>
             {showPay ? (
               <button
@@ -293,15 +342,15 @@ function EventEmailEnquiry({
   courseUrl: string;
 }) {
   const [email, setEmail] = useState("");
-  const [message, setMessage] = useState(`Hi, I have questions about the event: ${title}`);
+  const [message, setMessage] = useState("");
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { honeypot, turnstile, antiSpamPayload, resetTurnstile, turnstileReady } =
-    useEnquiryAntiSpam();
+    useEnquiryAntiSpam({ quiet: true });
 
   return (
-    <div className="relative mt-4 min-w-0 space-y-3 overflow-x-hidden">
+    <div className="relative mt-4 min-w-0 space-y-2 overflow-x-hidden">
       {sent ? (
         <p className="text-sm text-emerald-700">Enquiry sent. We will reply to {email}.</p>
       ) : (
@@ -312,13 +361,14 @@ function EventEmailEnquiry({
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Your email"
-            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm"
+            className="w-full rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
           />
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            rows={3}
-            className="w-full resize-y rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm"
+            rows={2}
+            placeholder="Your message"
+            className="w-full resize-none rounded-md border border-stone-300 bg-white px-2.5 py-1.5 text-sm"
           />
           {turnstile}
           {error ? <p className="text-sm text-red-700">{error}</p> : null}
@@ -329,6 +379,10 @@ function EventEmailEnquiry({
               void (async () => {
                 if (!email.trim()) {
                   setError("Please enter your email.");
+                  return;
+                }
+                if (!message.trim()) {
+                  setError("Please enter your message.");
                   return;
                 }
                 if (!turnstileReady) {

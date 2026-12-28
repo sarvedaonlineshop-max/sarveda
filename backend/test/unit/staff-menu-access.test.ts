@@ -50,6 +50,12 @@ describe("staff menus", () => {
     expect(staffAdminRequestAllowed("varun@sarveda.com", "POST", "/api/admin/content/events")).toBe(true);
     expect(staffAdminRequestAllowed("varun@sarveda.com", "PATCH", "/api/admin/content/events/event-1")).toBe(true);
     expect(staffAdminRequestAllowed("varun@sarveda.com", "POST", "/api/admin/media/upload")).toBe(true);
+    expect(staffAllowsPage("varun@sarveda.com", "/admin/enrollments")).toBe(true);
+    expect(staffAdminRequestAllowed("varun@sarveda.com", "GET", "/api/admin/enrollments")).toBe(true);
+    expect(staffAdminRequestAllowed("varun@sarveda.com", "GET", "/api/admin/enrollments/courses")).toBe(true);
+    expect(staffAllowsPage("santhosh@sarveda.com", "/admin/enrollments")).toBe(false);
+    expect(staffAdminRequestAllowed("santhosh@sarveda.com", "GET", "/api/admin/enrollments")).toBe(false);
+    expect(staffAllowsPage("amit@sarveda.com", "/admin/enrollments")).toBe(false);
     expect(staffAdminRequestAllowed("amit@sarveda.com", "POST", "/api/admin/media/upload")).toBe(true);
     expect(staffAllowsPage("amit@sarveda.com", "/admin/content", "?type=events")).toBe(false);
     expect(staffAdminRequestAllowed("amit@sarveda.com", "GET", "/api/admin/content/events")).toBe(false);

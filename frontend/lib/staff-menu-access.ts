@@ -38,6 +38,11 @@ export function staffSeesEvents(email: string | null | undefined): boolean {
   return norm(email) === "varun@sarveda.com";
 }
 
+/** Varun can open course and event registrations. */
+export function staffSeesEnrollments(email: string | null | undefined): boolean {
+  return norm(email) === "varun@sarveda.com";
+}
+
 export function staffMenuHome(email: string | null | undefined): string | null {
   switch (staffMenuKind(email)) {
     case "catalog":
@@ -95,6 +100,7 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
   const events =
     staffSeesEvents(email) &&
     (under(path, "/admin/content/events") || (path === "/admin/content" && type === "events"));
+  const enrollments = staffSeesEnrollments(email) && under(path, "/admin/enrollments");
   const products = under(path, "/admin/products");
   const tasks = under(path, "/admin/tasks");
   const profile = under(path, "/admin/profile");
@@ -106,6 +112,7 @@ export function staffAllowsPage(email: string | null | undefined, pathname: stri
     courses ||
     mentors ||
     events ||
+    enrollments ||
     products ||
     tasks ||
     profile ||
