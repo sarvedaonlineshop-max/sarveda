@@ -23,6 +23,8 @@ export type RoyalContent = {
   venueLabel: string;
   /** Map link for the venue. */
   mapUrl: string;
+  /** Promo video beside the introduction. Replaces the two side photos. */
+  promoVideoUrl: string;
 };
 
 export type EventLayout = "STANDARD" | "ROYAL";
@@ -44,7 +46,8 @@ export function emptyRoyalContent(): RoyalContent {
     heroImageUrl: "",
     photos: [],
     venueLabel: "",
-    mapUrl: ""
+    mapUrl: "",
+    promoVideoUrl: ""
   };
 }
 
@@ -83,7 +86,8 @@ export function royalContentOf(extra: unknown): RoyalContent {
     heroImageUrl: text(raw.heroImageUrl),
     photos: Array.isArray(raw.photos) ? raw.photos.map(text) : [],
     venueLabel: text(raw.venueLabel),
-    mapUrl: text(raw.mapUrl)
+    mapUrl: text(raw.mapUrl),
+    promoVideoUrl: text(raw.promoVideoUrl)
   };
 }
 

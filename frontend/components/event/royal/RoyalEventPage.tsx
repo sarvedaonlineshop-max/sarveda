@@ -16,6 +16,7 @@ import { royalContentOf } from "@/lib/event-royal";
 import type { EventDetail } from "@/lib/event-types";
 import { resolveMediaUrl } from "@/lib/media-cdn";
 
+import { PromoVideo } from "./PromoVideo";
 import styles from "./RoyalEventPage.module.css";
 
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -211,7 +212,9 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue)}`;
   const priceLabel = event.priceInPaise > 0 ? `${price.amountLabel} only` : "Free entry";
   const photos = content.photos.map((p) => resolveMediaUrl(p)).filter((p): p is string => Boolean(p));
-  const sidePhotos = photos.slice(0, 2);
+  const video = resolveMediaUrl(content.promoVideoUrl);
+  // The video takes the place of the two side photos.
+  const sidePhotos = video ? [] : photos.slice(0, 2);
   const rowPhotos = photos.slice(2);
   const paragraphs = content.intro.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
 
@@ -235,7 +238,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
         <div
           className={
             poster
-              ? "relative mx-auto grid max-w-6xl items-center gap-10 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14"
+              ? "relative mx-auto grid max-w-[1440px] items-center gap-10 lg:grid-cols-2 lg:gap-14"
               : "relative mx-auto max-w-4xl"
           }
         >
@@ -280,9 +283,9 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
                 </p>
               </div>
               {venueName ? (
-                <div className="flex flex-col items-center gap-2 rounded-2xl border border-[#ffd98a]/70 bg-[#166d46] p-2 text-lg font-bold text-white shadow-lg sm:flex-row sm:gap-4 sm:rounded-full md:text-xl">
+                <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-2 text-lg font-bold text-[#4a1410] shadow-lg sm:flex-row sm:gap-4 sm:rounded-full md:text-xl">
                   <span className="flex items-center gap-2.5 px-3 py-1">
-                    <MapPin className="h-5 w-5 shrink-0 text-[#ffd98a]" strokeWidth={2} aria-hidden />
+                    <MapPin className="h-5 w-5 shrink-0 text-[#166d46]" strokeWidth={2} aria-hidden />
                     {venueName}
                   </span>
                   {mapUrl ? (
@@ -290,7 +293,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
                       href={mapUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="group flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#fff3d6] px-5 text-base text-[#14543a] transition hover:bg-white"
+                      className="group flex min-h-[44px] shrink-0 items-center justify-center gap-1.5 rounded-full bg-[#166d46] px-5 text-base text-white transition hover:bg-[#14543a]"
                     >
                       View map
                       <ArrowUpRight className="h-4 w-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" strokeWidth={2.5} aria-hidden />
@@ -334,18 +337,27 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
         <section className="page-shell py-14 md:py-20">
           <div
             className={
-              sidePhotos.length
-                ? "mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2 lg:gap-16"
-                : "mx-auto max-w-3xl"
+              video
+                ? "mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14"
+                : sidePhotos.length
+                  ? "mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2 lg:gap-16"
+                  : "mx-auto max-w-3xl"
             }
           >
-            <Reveal className={`space-y-6 text-center ${sidePhotos.length ? "lg:text-left" : ""}`}>
+            <Reveal className={`space-y-6 text-center ${video || sidePhotos.length ? "lg:text-left" : ""}`}>
               {paragraphs.map((p, i) => (
                 <p key={i} className={i === 0 ? "font-serif text-2xl font-semibold leading-snug text-[#4a1410] md:text-3xl" : "text-lg leading-8 text-brand-ink md:text-xl md:leading-9"}>
                   {p}
                 </p>
               ))}
             </Reveal>
+            {video ? (
+              <Reveal className="mx-auto w-full max-w-3xl">
+                <div className={`${styles.photo} rounded-lg`}>
+                  <PromoVideo src={video} title={event.title} />
+                </div>
+              </Reveal>
+            ) : null}
             {sidePhotos.length ? (
               <div className="mx-auto flex w-full max-w-xl items-start justify-center gap-4 sm:gap-6">
                 {sidePhotos.map((src, i) => (

@@ -95,6 +95,11 @@ export function EventRoyalFields({ value, onChange, inputClass }: Props) {
       {field("Line below the title", "tagline", "An evening of sound, spirit & togetherness")}
       {field("Introduction", "intro", "Leave a blank line between paragraphs", 7)}
 
+      {field("Promo video link (optional)", "promoVideoUrl", "https://….mp4")}
+      <p className="text-xs opacity-70">
+        An MP4 shown beside the introduction instead of the first two photos. It plays muted when scrolled into view.
+      </p>
+
       <p className={headingClass}>Photos</p>
       <p className="text-xs opacity-70">
         The first two appear beside the introduction, the rest in a photo row. Up to 10.

@@ -24,7 +24,8 @@ export const eventRoyalSchema = z.object({
   heroImageUrl: z.string().max(1000).optional(),
   photos: z.array(z.string().max(1000)).max(10).optional(),
   venueLabel: line.optional(),
-  mapUrl: z.string().max(1000).optional()
+  mapUrl: z.string().max(1000).optional(),
+  promoVideoUrl: z.string().max(1000).optional()
 });
 
 /** Store the event page design inside Event.extra without dropping other keys. */

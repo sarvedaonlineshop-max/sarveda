@@ -125,6 +125,7 @@ export type ContentCreateBody = {
     photos?: string[];
     venueLabel?: string;
     mapUrl?: string;
+    promoVideoUrl?: string;
   };
 };
 
