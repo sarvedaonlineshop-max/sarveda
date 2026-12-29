@@ -202,6 +202,8 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
   const venue = event.venue?.trim() || (event.isOnline ? "Online" : "");
 
   const venueName = content.venueLabel.trim() || venue;
+  // The banner reads better without the postal code.
+  const bannerVenue = venueName.replace(/[\s,-]*\b\d{6}\s*$/, "");
   // Only web links: the value is typed in admin and ends up in an href.
   const mapUrl = /^https?:\/\//i.test(content.mapUrl.trim())
     ? content.mapUrl.trim()
@@ -217,6 +219,8 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
   const sidePhotos = video ? [] : photos.slice(0, 2);
   const rowPhotos = photos.slice(2);
   const paragraphs = content.intro.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  // With a video, the opening line spans both columns so the text beside it is about as tall as the video.
+  const spanHeading = Boolean(video) && paragraphs.length > 1;
 
   return (
     <div className={`${styles.page} bg-brand-cream`}>
@@ -286,7 +290,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
                 <div className="flex flex-col items-center gap-2 rounded-2xl bg-white p-2 text-lg font-bold text-[#4a1410] shadow-lg sm:flex-row sm:gap-4 sm:rounded-full md:text-xl">
                   <span className="flex items-center gap-2.5 px-3 py-1">
                     <MapPin className="h-5 w-5 shrink-0 text-[#166d46]" strokeWidth={2} aria-hidden />
-                    {venueName}
+                    {bannerVenue}
                   </span>
                   {mapUrl ? (
                     <a
@@ -338,15 +342,20 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
           <div
             className={
               video
-                ? "mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-14"
+                ? "mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14"
                 : sidePhotos.length
                   ? "mx-auto grid max-w-6xl items-center gap-12 lg:grid-cols-2 lg:gap-16"
                   : "mx-auto max-w-3xl"
             }
           >
+            {spanHeading ? (
+              <Reveal className="mx-auto max-w-4xl text-center lg:col-span-2">
+                <p className="font-serif text-2xl font-semibold leading-snug text-[#4a1410] md:text-3xl">{paragraphs[0]}</p>
+              </Reveal>
+            ) : null}
             <Reveal className={`space-y-6 text-center ${video || sidePhotos.length ? "lg:text-left" : ""}`}>
-              {paragraphs.map((p, i) => (
-                <p key={i} className={i === 0 ? "font-serif text-2xl font-semibold leading-snug text-[#4a1410] md:text-3xl" : "text-lg leading-8 text-brand-ink md:text-xl md:leading-9"}>
+              {paragraphs.slice(spanHeading ? 1 : 0).map((p, i) => (
+                <p key={i} className={i === 0 && !spanHeading ? "font-serif text-2xl font-semibold leading-snug text-[#4a1410] md:text-3xl" : "text-lg leading-8 text-brand-ink md:text-xl md:leading-9"}>
                   {p}
                 </p>
               ))}
