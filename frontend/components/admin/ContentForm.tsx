@@ -422,6 +422,18 @@ export function ContentForm({ type, itemId }: Props) {
               />
               <span>Allow pay at venue (visitors book online and pay when they arrive, up to 10 people)</span>
             </label>
+            {values.allowPayAtVenue ? (
+              <Field label="Pay at venue price per person (Rs). Leave blank to charge the online price.">
+                <input
+                  type="number"
+                  min="0"
+                  step="1"
+                  value={values.payAtVenuePrice}
+                  onChange={(e) => setValues((v) => ({ ...v, payAtVenuePrice: e.target.value }))}
+                  className={inputClass}
+                />
+              </Field>
+            ) : null}
             <Field label="Page design">
               <select
                 value={values.eventLayout}

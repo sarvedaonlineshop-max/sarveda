@@ -39,7 +39,7 @@ import * as shiprocket from "../shipping/shiprocket";
 import { shippingEnv } from "../../config/env";
 import { unitMinorForZone } from "../../utils/variantPricing";
 import { isDigitalCartLine, isDigitalOnlyCart } from "../../utils/digitalCart";
-import { checkPayAtVenue } from "../events/pay-at-venue";
+import { checkPayAtVenue, venuePrices } from "../events/pay-at-venue";
 import { afterVenueBooking } from "../orders/afterVenueBooking";
 import { requireDigitalOfferPrice } from "../../utils/digital-checkout-offer";
 import { createOrderAttributionInTx } from "../attribution/persist";
@@ -402,10 +402,16 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
     assertFulfillmentAllowed(variantFulfillmentInputFromVariant(row.variant), row.quantity);
   }
 
+  // Paying at the door can cost more than paying online. Rupee orders only.
+  const atVenue =
+    body.paymentMethod === "venue" && zone === "IN" ? await venuePrices(prisma, lines) : new Map<string, number>();
+  const digitalUnit = (offer: NonNullable<(typeof lines)[number]["digitalOffer"]>) =>
+    (offer.eventId ? atVenue.get(offer.eventId) : undefined) ?? requireDigitalOfferPrice(offer, zone);
+
   let subtotalMinor = 0;
   for (const row of lines) {
     if (row.digitalOffer) {
-      subtotalMinor += requireDigitalOfferPrice(row.digitalOffer, zone) * row.quantity;
+      subtotalMinor += digitalUnit(row.digitalOffer) * row.quantity;
       continue;
     }
     if (!row.variant) continue;
@@ -584,7 +590,7 @@ export async function createCheckoutOrder(req: Request, body: CreateOrderBody): 
     for (const row of lines) {
       if (row.digitalOfferId && row.digitalOffer) {
         const offer = row.digitalOffer;
-        const unit = requireDigitalOfferPrice(offer, zone);
+        const unit = digitalUnit(offer);
         const lineTotal = unit * row.quantity;
         await tx.orderItem.create({
           data: {

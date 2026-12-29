@@ -135,6 +135,7 @@ export function PaymentSelector({
   const [shippingLoading, setShippingLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [venueAllowed, setVenueAllowed] = useState(false);
+  const [venueTotalInPaise, setVenueTotalInPaise] = useState<number | null>(null);
   const payStarted = useRef(false); // set true after Pay now so we do not double-submit
   const payFailedAtGateway = useRef(false);
   const checkoutTracked = useRef(false);
@@ -145,7 +146,9 @@ export function PaymentSelector({
     : paymentMode === "cod" && shippingCodInPaise != null
       ? shippingCodInPaise
       : shippingInPaise ?? 0;
-  const merchandiseAfterDiscount = Math.max(0, subtotalInPaise - discountInPaise);
+  // Paying at the door can cost more, so the summary follows the chosen method.
+  const shownSubtotal = paymentMode === "venue" && isIndia && venueTotalInPaise ? venueTotalInPaise : subtotalInPaise;
+  const merchandiseAfterDiscount = Math.max(0, shownSubtotal - discountInPaise);
   const shippingReady = isDigitalOnly || shippingInPaise != null;
   /** Payable estimate used for commercial fingerprint — merchandise + shipping when known. */
   const estimatedTotal =
@@ -243,7 +246,11 @@ export function PaymentSelector({
     }
     let cancelled = false;
     void fetchPayAtVenue()
-      .then((r) => !cancelled && setVenueAllowed(r.allowed))
+      .then((r) => {
+        if (cancelled) return;
+        setVenueAllowed(r.allowed);
+        setVenueTotalInPaise(r.venueTotalInPaise ?? null);
+      })
       .catch(() => !cancelled && setVenueAllowed(false));
     return () => {
       cancelled = true;
@@ -649,7 +656,7 @@ export function PaymentSelector({
       <dl className="mt-4 space-y-2 border-b border-brand-cream-dark pb-4 text-sm">
         <div className="flex justify-between gap-4">
           <dt className="text-brand-muted">Subtotal ({itemCount} items)</dt>
-          <dd className="font-medium text-brand-ink">{formatMoney(subtotalInPaise)}</dd>
+          <dd className="font-medium text-brand-ink">{formatMoney(shownSubtotal)}</dd>
         </div>
         {discountInPaise > 0 ? (
           <div className="flex justify-between gap-4 text-brand-sage">
@@ -787,7 +794,9 @@ export function PaymentSelector({
               <span>
                 <span className="font-medium text-brand-ink">Pay at the venue</span>
                 <span className="mt-0.5 block text-xs text-brand-muted">
-                  Book now and pay by cash or UPI when you arrive
+                  {isIndia && venueTotalInPaise
+                    ? `Book now and pay ${formatMoney(venueTotalInPaise)} by cash or UPI when you arrive`
+                    : "Book now and pay by cash or UPI when you arrive"}
                 </span>
               </span>
             </label>
@@ -855,7 +864,9 @@ export function PaymentSelector({
               <span>
                 <span className="font-medium text-brand-ink">Pay at the venue</span>
                 <span className="mt-0.5 block text-xs text-brand-muted">
-                  Book now and pay by cash or UPI when you arrive
+                  {isIndia && venueTotalInPaise
+                    ? `Book now and pay ${formatMoney(venueTotalInPaise)} by cash or UPI when you arrive`
+                    : "Book now and pay by cash or UPI when you arrive"}
                 </span>
               </span>
             </label>

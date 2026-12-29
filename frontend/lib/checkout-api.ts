@@ -193,12 +193,18 @@ export async function pollUntilPaidOrTerminal(
 }
 
 /** Whether this cart may be booked now and paid at the event. */
-export async function fetchPayAtVenue(): Promise<{ allowed: boolean; maxPeople: number }> {
+export async function fetchPayAtVenue(): Promise<{
+  allowed: boolean;
+  maxPeople: number;
+  venueTotalInPaise?: number | null;
+}> {
   const res = await fetch(`${getApiBase()}/api/checkout/pay-at-venue`, {
     credentials: "include",
     cache: "no-store",
     headers: buildHeaders(false)
   });
-  const json = (await res.json().catch(() => null)) as { data?: { allowed: boolean; maxPeople: number } } | null;
+  const json = (await res.json().catch(() => null)) as {
+    data?: { allowed: boolean; maxPeople: number; venueTotalInPaise?: number | null };
+  } | null;
   return res.ok && json?.data ? json.data : { allowed: false, maxPeople: 0 };
 }

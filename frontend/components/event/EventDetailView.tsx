@@ -36,6 +36,9 @@ export function eventDetailMetadata(event: EventDetail): Metadata {
       images: event.imageUrl ? [{ url: event.imageUrl }] : undefined,
       siteName: "Sarveda"
     },
+    twitter: event.imageUrl
+      ? { card: "summary_large_image", title, description, images: [event.imageUrl] }
+      : undefined,
     robots: isProductionSite() ? { index: true, follow: true } : { index: false, follow: false },
     alternates: { canonical: canonical(eventPublicHref(event)) }
   };

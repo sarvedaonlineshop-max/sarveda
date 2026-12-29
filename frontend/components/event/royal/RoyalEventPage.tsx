@@ -186,7 +186,13 @@ function Flow({ items }: { items: Array<{ time: string; title: string }> }) {
 
 export function RoyalEventPage({ event }: { event: EventDetail }) {
   const content = royalContentOf(event.extra);
-  const price = coursePriceForZone(event, usePricingZone());
+  const zone = usePricingZone();
+  const price = coursePriceForZone(event, zone);
+  const extra = event.extra as { allowPayAtVenue?: unknown; payAtVenuePriceInPaise?: unknown } | null | undefined;
+  const venueRupees =
+    zone === "IN" && extra?.allowPayAtVenue === true && typeof extra.payAtVenuePriceInPaise === "number"
+      ? extra.payAtVenuePriceInPaise / 100
+      : null;
   const poster = resolveMediaUrl(content.heroImageUrl || event.imageUrl);
   const start = new Date(event.startDate);
   const ended = (event.endDate ? new Date(event.endDate) : start).getTime() + (event.endDate ? 0 : 86_400_000) < Date.now();
@@ -417,6 +423,11 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
                 {priceLabel}
               </p>
               {event.priceInPaise > 0 ? <p className="mt-1 text-base text-brand-ink/80">per person</p> : null}
+              {venueRupees ? (
+                <p className="mt-2 text-sm font-semibold text-[#8a5a14]">
+                  Book online at {price.amountLabel}, or pay ₹{venueRupees.toLocaleString("en-IN")} at the venue
+                </p>
+              ) : null}
               {content.notes.length ? (
                 <ul className="mt-6 space-y-3 border-t border-brand-gold/25 pt-6 text-base leading-7 text-brand-ink">
                   {content.notes.map((note, i) => (

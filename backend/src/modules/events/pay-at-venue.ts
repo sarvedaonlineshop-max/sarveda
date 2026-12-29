@@ -11,6 +11,12 @@ function asRecord(value: unknown): Record<string, unknown> {
     : {};
 }
 
+/** Rupee price per person when paid at the venue, or null to charge the normal price. */
+export function venuePriceInPaise(extra: unknown): number | null {
+  const price = asRecord(extra).payAtVenuePriceInPaise;
+  return typeof price === "number" && Number.isInteger(price) && price > 0 ? price : null;
+}
+
 export function eventAllowsPayAtVenue(extra: unknown): boolean {
   return asRecord(extra).allowPayAtVenue === true;
 }
@@ -99,4 +105,19 @@ export async function checkPayAtVenue(
     booked[event.id] = taken._sum.qtyOrdered ?? 0;
   }
   return payAtVenueBlocker(lines, events, booked);
+}
+
+/** Venue price per event id, for the events that set one. */
+export async function venuePrices(
+  db: Prisma.TransactionClient,
+  lines: PayAtVenueLine[]
+): Promise<Map<string, number>> {
+  const ids = lines.flatMap((l) => (l.digitalOffer?.eventId ? [l.digitalOffer.eventId] : []));
+  const events = await db.event.findMany({ where: { id: { in: ids } }, select: { id: true, extra: true } });
+  return new Map(
+    events.flatMap((e) => {
+      const price = venuePriceInPaise(e.extra);
+      return price ? [[e.id, price] as const] : [];
+    })
+  );
 }

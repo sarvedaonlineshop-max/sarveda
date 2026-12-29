@@ -73,6 +73,8 @@ export function contentStatusOptions(type: AdminContentType): { value: string; l
 export type ContentFormValues = {
   eventLayout: EventLayout;
   allowPayAtVenue: boolean;
+  /** Rupees, as typed. Blank charges the online price. */
+  payAtVenuePrice: string;
   eventRoyal: RoyalContent;
   title: string;
   slug: string;
@@ -115,6 +117,7 @@ export type ContentFormValues = {
 export const emptyContentForm: ContentFormValues = {
   eventLayout: "STANDARD",
   allowPayAtVenue: false,
+  payAtVenuePrice: "",
   eventRoyal: emptyRoyalContent(),
   title: "",
   slug: "",
@@ -187,6 +190,10 @@ export function itemToFormValues(type: AdminContentType, item: Record<string, un
 
   const base: ContentFormValues = {
     eventLayout: eventLayoutOf(item.extra),
+    payAtVenuePrice: (() => {
+      const paise = (item.extra as { payAtVenuePriceInPaise?: unknown } | null | undefined)?.payAtVenuePriceInPaise;
+      return typeof paise === "number" && paise > 0 ? String(paise / 100) : "";
+    })(),
     allowPayAtVenue: (item.extra as { allowPayAtVenue?: unknown } | null | undefined)?.allowPayAtVenue === true,
     eventRoyal: royalContentOf(item.extra),
     title,
@@ -479,6 +486,8 @@ export function formValuesToPayload(type: AdminContentType, values: ContentFormV
     base.publicPath = values.publicPath.trim() || null;
     base.eventLayout = values.eventLayout;
     base.allowPayAtVenue = values.allowPayAtVenue;
+    const venueRupees = Number(values.payAtVenuePrice);
+    base.payAtVenuePriceInPaise = venueRupees > 0 ? Math.round(venueRupees * 100) : null;
     base.eventRoyal = cleanRoyalContent(values.eventRoyal);
     base.enrollmentMode = values.courseIsFree || priceInPaise <= 0 ? "ENQUIRY" : values.enrollmentMode;
   } else {

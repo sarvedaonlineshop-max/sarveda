@@ -107,6 +107,7 @@ export type ContentCreateBody = {
   publicPath?: string | null;
   eventLayout?: "STANDARD" | "ROYAL";
   allowPayAtVenue?: boolean;
+  payAtVenuePriceInPaise?: number | null;
   eventRoyal?: {
     eyebrow: string;
     tagline: string;

@@ -1,8 +1,9 @@
+import { requireDigitalOfferPrice } from "../../utils/digital-checkout-offer";
 import type { NextFunction, Request, Response } from "express";
 
 import { prisma } from "../../config/db";
 import { resolveCartContext } from "../cart/cart.service";
-import { PAY_AT_VENUE_MAX_PEOPLE, checkPayAtVenue } from "../events/pay-at-venue";
+import { PAY_AT_VENUE_MAX_PEOPLE, checkPayAtVenue, venuePrices } from "../events/pay-at-venue";
 import { createCheckoutOrder, resumePendingCheckout } from "./checkout.service";
 import type { CreateOrderBody } from "./schemas";
 import { shippingEnv } from "../../config/env";
@@ -31,11 +32,23 @@ export async function payAtVenueOptions(req: Request, res: Response, next: NextF
     const lines = cartId
       ? await prisma.cartItem.findMany({
           where: { cartId },
-          select: { quantity: true, digitalOffer: { select: { kind: true, eventId: true } } }
+          include: { digitalOffer: true }
         })
       : [];
     const reason = await checkPayAtVenue(prisma, lines);
-    res.json({ success: true, data: { allowed: !reason, maxPeople: PAY_AT_VENUE_MAX_PEOPLE } });
+    // Rupee total at the venue, sent only when it differs from the online price.
+    const prices = reason ? new Map<string, number>() : await venuePrices(prisma, lines);
+    const venueTotalInPaise = prices.size
+      ? lines.reduce((sum, l) => {
+          const offer = l.digitalOffer!;
+          const unit = (offer.eventId ? prices.get(offer.eventId) : undefined) ?? requireDigitalOfferPrice(offer, "IN");
+          return sum + unit * l.quantity;
+        }, 0)
+      : null;
+    res.json({
+      success: true,
+      data: { allowed: !reason, maxPeople: PAY_AT_VENUE_MAX_PEOPLE, venueTotalInPaise }
+    });
   } catch (err) {
     next(err);
   }

@@ -34,12 +34,14 @@ export function mergeEventExtra(
     eventLayout?: z.infer<typeof eventLayoutSchema>;
     eventRoyal?: z.infer<typeof eventRoyalSchema>;
     allowPayAtVenue?: boolean;
+    payAtVenuePriceInPaise?: number | null;
   }
 ): Prisma.InputJsonValue | undefined {
   if (
     body.eventLayout === undefined &&
     body.eventRoyal === undefined &&
-    body.allowPayAtVenue === undefined
+    body.allowPayAtVenue === undefined &&
+    body.payAtVenuePriceInPaise === undefined
   ) {
     return undefined;
   }
@@ -50,5 +52,8 @@ export function mergeEventExtra(
   if (body.eventLayout !== undefined) extra.eventLayout = body.eventLayout;
   if (body.eventRoyal !== undefined) extra.royal = body.eventRoyal;
   if (body.allowPayAtVenue !== undefined) extra.allowPayAtVenue = body.allowPayAtVenue;
+  if (body.payAtVenuePriceInPaise !== undefined) {
+    extra.payAtVenuePriceInPaise = body.payAtVenuePriceInPaise;
+  }
   return extra as Prisma.InputJsonValue;
 }
