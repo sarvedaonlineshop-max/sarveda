@@ -433,6 +433,11 @@ export async function sendOrderWhatsApp(
   if (!(await claimWhatsAppSend(orderId, event, dedupeSuffix))) {
     return;
   }
+  // Gateway webhooks report the same refund by amount only, so claim that key as well.
+  // Otherwise the customer gets a second message when the webhook follows an admin refund.
+  if (event === "refund_initiated" && opts?.refundId && opts.refundAmountInPaise != null) {
+    await claimWhatsAppSend(orderId, event, `amt:${opts.refundAmountInPaise}`);
+  }
 
   const order = await prisma.order.findFirst({
     where: { id: orderId, deletedAt: null },
