@@ -76,7 +76,7 @@ export async function capturePayPal(req: Request, res: Response, next: NextFunct
       return;
     }
     const result = await capturePayPalOrder(paypalOrderId);
-    if (result.captured) {
+    if (result.captured || result.pending) {
       await clearCartForRequest(req);
     }
     res.json({ success: true, data: result });

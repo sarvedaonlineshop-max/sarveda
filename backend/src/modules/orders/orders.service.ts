@@ -142,7 +142,8 @@ export async function mirrorOrderStockToZoho(_orderId: string, _context: string)
 export async function cancelUnpaidOrderWithRelease(
   orderId: string,
   reason: string,
-  rawPayloadExtras?: Record<string, unknown>
+  rawPayloadExtras?: Record<string, unknown>,
+  options: { includeHeldPayPal?: boolean } = {}
 ): Promise<boolean> {
   const outcome = await prisma.$transaction(async (tx) => {
     const order = await tx.order.findFirst({
@@ -159,6 +160,15 @@ export async function cancelUnpaidOrderWithRelease(
       return { changed: false as const };
     }
     if (order.payments.some((p) => p.status === "CAPTURED")) {
+      return { changed: false as const };
+    }
+
+    // PayPal has accepted this money but it has not cleared; only PayPal or staff may end it.
+    if (
+      !options.includeHeldPayPal &&
+      order.payments.some((p) => p.provider === "PAYPAL" && p.status === "AUTHORIZED")
+    ) {
+      logger.info("cancel_unpaid_skipped_paypal_held", { orderId });
       return { changed: false as const };
     }
 

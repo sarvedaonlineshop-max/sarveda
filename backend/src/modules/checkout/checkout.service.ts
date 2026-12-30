@@ -1018,6 +1018,15 @@ export async function resumePendingCheckout(
     throw e;
   }
 
+  if (order.payments.some((p) => p.provider === "PAYPAL" && p.status === "AUTHORIZED")) {
+    const e = new Error(
+      "PayPal is still confirming your payment. Please do not pay again. We will email you when it clears."
+    ) as Error & { statusCode: number; code: string };
+    e.statusCode = 400;
+    e.code = "PAYMENT_PENDING_REVIEW";
+    throw e;
+  }
+
   if (snapshot?.currency) {
     const want = snapshot.currency.trim().toUpperCase();
     const have = (order.currency || "INR").toUpperCase();

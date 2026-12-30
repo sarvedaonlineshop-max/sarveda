@@ -1,6 +1,8 @@
 "use client";
 
-import type { PaymentOutcome } from "@/lib/payment-outcome";
+import type { PaymentOutcome as AnyPaymentOutcome } from "@/lib/payment-outcome";
+
+type PaymentOutcome = Exclude<AnyPaymentOutcome, "review">;
 
 const BITS = [
   { dx: "-40px", dy: "-36px", delay: "0ms" },

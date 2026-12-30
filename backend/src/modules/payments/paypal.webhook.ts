@@ -7,7 +7,7 @@ import { cancelUnpaidOrderWithRelease } from "../orders/orders.service";
 
 import { completePayPalPaidOrder } from "./paypal.complete";
 import { applyExternalProviderRefund } from "./refund-sync.service";
-import { recordGatewayPaymentAttemptFailed } from "./payment-capture.service";
+import { handlePayPalDenied } from "./paypal.hold";
 
 function paypalBase(): string {
   const mode = (process.env.PAYPAL_MODE ?? "sandbox").trim().toLowerCase();
@@ -196,18 +196,7 @@ export async function paypalWebhookHandler(req: Request, res: Response): Promise
       }
     } else if (type === "PAYMENT.CAPTURE.DENIED") {
       const paymentId = event.resource?.custom_id;
-      if (paymentId) {
-        const pay = await prisma.payment.findFirst({
-          where: { id: paymentId, provider: "PAYPAL" },
-          include: { order: true }
-        });
-        if (pay && pay.order.status === "PENDING_PAYMENT") {
-          await recordGatewayPaymentAttemptFailed({
-            paymentId: pay.id,
-            extras: { source: "paypal_capture_denied", eventType: type }
-          });
-        }
-      }
+      if (paymentId) await handlePayPalDenied(paymentId, type);
     } else if (type === "PAYMENT.CAPTURE.REFUNDED" || type === "PAYMENT.REFUND.COMPLETED") {
       const paymentId = event.resource?.custom_id;
       if (paymentId) {
@@ -216,7 +205,12 @@ export async function paypalWebhookHandler(req: Request, res: Response): Promise
           include: { order: true }
         });
         if (pay?.order.status === "PENDING_PAYMENT") {
-          const cancelled = await cancelUnpaidOrderWithRelease(pay.orderId, `PayPal ${type}`);
+          const cancelled = await cancelUnpaidOrderWithRelease(
+            pay.orderId,
+            `PayPal ${type}`,
+            undefined,
+            { includeHeldPayPal: true }
+          );
           if (cancelled) notifyOrderEmail(pay.orderId, "payment_failed");
           res.status(200).json({ received: true });
           return;

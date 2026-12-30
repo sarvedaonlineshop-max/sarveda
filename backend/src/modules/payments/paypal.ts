@@ -107,8 +107,17 @@ export async function createPayPalOrder(input: {
   return { approvalUrl: approve, paypalOrderId: raw.id };
 }
 
+type PayPalCapture = { id?: string; status?: string; status_details?: { reason?: string } };
+type PayPalOrderBody = {
+  status?: string;
+  purchase_units?: Array<{ payments?: { captures?: PayPalCapture[] } }>;
+  message?: string;
+};
+
 export async function capturePayPalOrder(paypalOrderId: string): Promise<{
   captured: boolean;
+  /** PayPal accepted the payment but the money has not cleared. */
+  pending?: boolean;
   paymentId?: string;
 }> {
   const token = await paypalAccessToken();
@@ -116,15 +125,12 @@ export async function capturePayPalOrder(paypalOrderId: string): Promise<{
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json"
+      "Content-Type": "application/json",
+      Prefer: "return=representation"
     }
   });
 
-  const raw = (await res.json()) as {
-    status?: string;
-    purchase_units?: Array<{ payments?: { captures?: Array<{ id: string }> } }>;
-    message?: string;
-  };
+  const raw = (await res.json()) as PayPalOrderBody;
 
   if (!res.ok) {
     throw new Error(raw.message ?? "PayPal capture failed");
@@ -140,10 +146,29 @@ export async function capturePayPalOrder(paypalOrderId: string): Promise<{
   });
   if (!payment) return { captured: false };
 
-  const captureId = raw.purchase_units?.[0]?.payments?.captures?.[0]?.id;
+  // The order is COMPLETED as soon as PayPal accepts it; only the capture says if money cleared.
+  let capture = raw.purchase_units?.[0]?.payments?.captures?.[0];
+  if (!capture?.status) {
+    const orderRes = await fetch(`${paypalBase()}/v2/checkout/orders/${paypalOrderId}`, {
+      headers: { Authorization: `Bearer ${token}` }
+    });
+    const full = (await orderRes.json()) as PayPalOrderBody;
+    capture = full.purchase_units?.[0]?.payments?.captures?.[0] ?? capture;
+  }
+
+  if (capture?.status === "DECLINED" || capture?.status === "FAILED") {
+    logger.warn("paypal_capture_declined", { paymentId: payment.id, status: capture.status });
+    return { captured: false, paymentId: payment.id };
+  }
+
+  if (capture?.status !== "COMPLETED" || !capture.id) {
+    const { holdPayPalPayment } = await import("./paypal.hold");
+    const held = await holdPayPalPayment(payment.id, capture?.id, capture?.status_details?.reason);
+    return { captured: false, pending: held, paymentId: payment.id };
+  }
 
   const { completePayPalPaidOrder } = await import("./paypal.complete");
-  await completePayPalPaidOrder(payment.id, captureId ?? paypalOrderId);
+  await completePayPalPaidOrder(payment.id, capture.id);
 
   return { captured: true, paymentId: payment.id };
 }

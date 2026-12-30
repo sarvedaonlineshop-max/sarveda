@@ -2175,7 +2175,9 @@ export async function cancelOrder(req: Request, res: Response, next: NextFunctio
     }
 
     if (order.status === "PENDING_PAYMENT") {
-      const changed = await cancelUnpaidOrderWithRelease(id, reason);
+      const changed = await cancelUnpaidOrderWithRelease(id, reason, undefined, {
+        includeHeldPayPal: true
+      });
       res.json({
         success: true,
         message: changed

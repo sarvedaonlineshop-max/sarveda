@@ -35,7 +35,19 @@ function PayPalReturnInner() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ paypalOrderId: token })
         });
-        const json = (await res.json()) as { success?: boolean; data?: { captured?: boolean }; error?: string };
+        const json = (await res.json()) as { success?: boolean; data?: { captured?: boolean; pending?: boolean }; error?: string };
+        if (res.ok && json.success && json.data?.pending) {
+          const held = loadPendingCheckout();
+          clearPendingCheckout();
+          await clearCartAfterPayment();
+          const q = new URLSearchParams({
+            orderNumber: orderNumber || held?.orderNumber || "",
+            email: search.get("email")?.trim() || held?.email || "",
+            outcome: "review"
+          });
+          router.replace(`/payment-failed?${q.toString()}`);
+          return;
+        }
         if (!res.ok || !json.success || !json.data?.captured) {
           throw new Error(json.error ?? "PayPal capture failed");
         }
