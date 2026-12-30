@@ -7,9 +7,9 @@ import {
   markVenuePaymentCollected
 } from "./enrollments.service";
 
-function parseStatus(raw: unknown): DigitalAccessStatus | "ALL" | undefined {
+function parseStatus(raw: unknown): DigitalAccessStatus | "ALL" | "ONLINE" | "VENUE" | undefined {
   const s = String(raw ?? "").trim().toUpperCase();
-  if (s === "ACTIVE" || s === "CANCELLED") return s;
+  if (s === "ACTIVE" || s === "CANCELLED" || s === "ONLINE" || s === "VENUE") return s;
   if (s === "ALL") return "ALL";
   return undefined;
 }

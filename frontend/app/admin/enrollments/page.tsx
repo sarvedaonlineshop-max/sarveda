@@ -127,7 +127,8 @@ export default function AdminEnrollmentsPage() {
 
   const tabs = [
     ["ALL", "All"],
-    ["ACTIVE", "Enrolled"],
+    ["ONLINE", "Online Enrolled"],
+    ["VENUE", "Pay At Venue"],
     ["CANCELLED", "Cancelled"]
   ] as const;
 

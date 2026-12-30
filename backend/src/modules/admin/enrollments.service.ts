@@ -14,7 +14,8 @@ export type ListEnrollmentsParams = {
   courseId?: string;
   eventId?: string;
   q?: string;
-  status?: DigitalAccessStatus | "ALL";
+  /** ONLINE and VENUE split the active registrations by how they are paid. */
+  status?: DigitalAccessStatus | "ALL" | "ONLINE" | "VENUE";
 };
 
 /** Course and event checkout orders. These are hidden from the shop Orders list. */
@@ -49,7 +50,14 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
     });
   }
 
-  if (params.status === "ACTIVE") {
+  if (params.status === "ONLINE" || params.status === "VENUE") {
+    const bookedAtVenue: Prisma.OrderWhereInput = {
+      payments: { some: { rawPayload: { path: ["payAtVenue"], equals: true } } }
+    };
+    and.push(params.status === "VENUE" ? bookedAtVenue : { NOT: bookedAtVenue });
+  }
+
+  if (params.status === "ACTIVE" || params.status === "ONLINE" || params.status === "VENUE") {
     and.push({
       OR: [
         { enrollments: { some: { status: "ACTIVE" } } },
