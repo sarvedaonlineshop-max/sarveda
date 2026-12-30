@@ -55,9 +55,14 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
       payments: { some: { rawPayload: { path: ["payAtVenue"], equals: true } } }
     };
     and.push(params.status === "VENUE" ? bookedAtVenue : { NOT: bookedAtVenue });
-  }
-
-  if (params.status === "ACTIVE" || params.status === "ONLINE" || params.status === "VENUE") {
+    // Go by the order: a repeat booking moves the single booking record to the newest order,
+    // and the earlier order must still be listed.
+    and.push({
+      status: { notIn: ["CANCELLED", "REFUNDED", "PENDING_PAYMENT"] },
+      bookings: { none: { status: "CANCELLED" } },
+      enrollments: { none: { status: "CANCELLED" } }
+    });
+  } else if (params.status === "ACTIVE") {
     and.push({
       OR: [
         { enrollments: { some: { status: "ACTIVE" } } },

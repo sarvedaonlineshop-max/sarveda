@@ -305,7 +305,7 @@ export default function AdminEnrollmentsPage() {
                               {owed ? (
                                 <Pill tone="amber">To collect</Pill>
                               ) : row.status === "ACTIVE" || row.order?.paymentStatus === "CAPTURED" ? (
-                                <Pill tone="green">{row.status === "ACTIVE" ? "Enrolled" : row.status.replaceAll("_", " ")}</Pill>
+                                <Pill tone="green">{row.status === "ACTIVE" || row.status === "CAPTURED" ? "Enrolled" : row.status.replaceAll("_", " ")}</Pill>
                               ) : (
                                 <Pill tone="red">{row.status.replaceAll("_", " ")}</Pill>
                               )}
