@@ -14,46 +14,33 @@ import {
 } from "@/lib/admin-api";
 import { formatMinorFromPaise } from "@/lib/money";
 
-const card: React.CSSProperties = {
-  background: "var(--admin-card-bg, #fff)",
-  borderRadius: "12px",
-  border: "1px solid var(--admin-card-border, #e8e2d9)",
-  boxShadow: "0 4px 20px rgba(28,53,42,0.08)"
+const field =
+  "h-10 rounded-lg border border-stone-200 bg-white px-3 text-sm text-stone-800 outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/15 dark:border-white/10 dark:bg-white/5 dark:text-stone-100";
+const th = "px-3 py-3 text-left text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400";
+const td = "px-3 py-3.5 align-middle text-sm text-stone-700 dark:text-stone-200";
+const pill = "inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 py-1 text-xs font-semibold";
+const tones = {
+  green: "bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300",
+  amber: "bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-300",
+  red: "bg-red-50 text-red-700 dark:bg-red-500/15 dark:text-red-300"
 };
 
-const thSt: React.CSSProperties = {
-  padding: "11px 16px",
-  fontSize: "14px",
-  fontWeight: 700,
-  letterSpacing: "0.08em",
-  textTransform: "uppercase",
-  color: "var(--admin-text-muted, #8a7060)",
-  background: "var(--admin-table-head, linear-gradient(180deg,#f2ede5,#f9f7f4))",
-  textAlign: "left",
-  whiteSpace: "nowrap"
-};
+function Pill({ tone, children }: { tone: keyof typeof tones; children: React.ReactNode }) {
+  return (
+    <span className={`${pill} ${tones[tone]}`}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden />
+      {children}
+    </span>
+  );
+}
 
-const tdSt: React.CSSProperties = {
-  padding: "12px 16px",
-  fontSize: "16px",
-  color: "var(--admin-text, #4a3f38)",
-  borderBottom: "1px solid var(--admin-card-border, #f0ece6)",
-  verticalAlign: "top"
-};
-
-const inputSt: React.CSSProperties = {
-  width: "100%",
-  boxSizing: "border-box",
-  padding: "6px 8px",
-  borderRadius: "8px",
-  border: "1px solid var(--admin-card-border, #e8e2d9)",
-  fontSize: "15px",
-  background: "var(--admin-card-bg, #fff)",
-  color: "var(--admin-text, #2c2420)",
-  outline: "none",
-  transition: "all 0.15s",
-  minWidth: 0
-};
+const initials = (name: string) =>
+  name
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join("");
 
 function formatWhen(iso: string) {
   return new Date(iso).toLocaleString("en-IN", {
@@ -63,16 +50,6 @@ function formatWhen(iso: string) {
     hour: "numeric",
     minute: "2-digit"
   });
-}
-
-function focusGold(e: React.FocusEvent<HTMLInputElement | HTMLSelectElement>) {
-  e.currentTarget.style.borderColor = "#b98a3e";
-  e.currentTarget.style.boxShadow = "0 0 0 3px rgba(185,138,62,0.10)";
-}
-
-function blurGold(e: React.FocusEvent<HTMLInputElement | HTMLSelectElement>) {
-  e.currentTarget.style.borderColor = "var(--admin-card-border, #e8e2d9)";
-  e.currentTarget.style.boxShadow = "none";
 }
 
 export default function AdminEnrollmentsPage() {
@@ -148,31 +125,54 @@ export default function AdminEnrollmentsPage() {
     []
   );
 
+  const tabs = [
+    ["ALL", "All"],
+    ["ACTIVE", "Enrolled"],
+    ["CANCELLED", "Cancelled"]
+  ] as const;
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "20px" }}>
-      <div
-        style={{
-          background: "var(--admin-card-bg, #faf9f7)",
-          borderRadius: "12px",
-          border: "1px solid var(--admin-card-border, #e8e2d9)",
-          borderLeft: "3px solid rgba(185,138,62,0.25)",
-          padding: "16px 20px",
-          marginBottom: "4px",
-          boxShadow: "0 2px 8px rgba(28,53,42,0.05)"
-        }}
-      >
-        <form
-          onSubmit={applyFilters}
-          style={{ display: "flex", flexWrap: "wrap", gap: "10px", alignItems: "center" }}
-        >
+    <div className="flex flex-col gap-4">
+      <div className="overflow-hidden rounded-xl border border-stone-200 bg-white shadow-sm dark:border-white/10 dark:bg-white/[0.03]">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-stone-200 px-4 pt-3 dark:border-white/10">
+          <div className="flex gap-1" role="tablist" aria-label="Payment filter">
+            {tabs.map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={status === value}
+                onClick={() => {
+                  setStatus(value);
+                  setPage(1);
+                }}
+                className={`border-b-2 px-3 pb-3 pt-1 text-sm font-semibold transition-colors ${
+                  status === value
+                    ? "border-emerald-700 text-stone-900 dark:border-emerald-400 dark:text-white"
+                    : "border-transparent text-stone-500 hover:text-stone-800 dark:text-stone-400 dark:hover:text-stone-200"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {data ? (
+            <p className="ml-auto pb-3 text-sm text-stone-500 dark:text-stone-400">
+              <strong className="font-semibold text-stone-900 dark:text-white">
+                {data.pagination.total.toLocaleString("en-IN")}
+              </strong>{" "}
+              registration{data.pagination.total === 1 ? "" : "s"}
+            </p>
+          ) : null}
+        </div>
+
+        <form onSubmit={applyFilters} className="flex flex-wrap items-center gap-2 border-b border-stone-200 p-3 dark:border-white/10">
           <input
             type="search"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search name, email, phone, course, event, order #"
-            style={{ ...inputSt, flex: "1 1 220px", minWidth: "200px" }}
-            onFocus={focusGold}
-            onBlur={blurGold}
+            placeholder="Search name, email, phone or order number"
+            className={`${field} min-w-[220px] flex-1`}
           />
           <select
             value={itemKey}
@@ -180,9 +180,8 @@ export default function AdminEnrollmentsPage() {
               setItemKey(e.target.value);
               setPage(1);
             }}
-            style={{ ...inputSt, flex: "1 1 200px", minWidth: "180px" }}
-            onFocus={focusGold}
-            onBlur={blurGold}
+            aria-label="Course or event"
+            className={`${field} max-w-full sm:max-w-xs`}
           >
             <option value="">All courses and events</option>
             {courses.map((c) => (
@@ -198,262 +197,151 @@ export default function AdminEnrollmentsPage() {
               </option>
             ))}
           </select>
-          <select
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-            style={{ ...inputSt, width: "140px" }}
-            onFocus={focusGold}
-            onBlur={blurGold}
-          >
-            <option value="ALL">All payments</option>
-            <option value="ACTIVE">Enrolled</option>
-            <option value="CANCELLED">Cancelled</option>
-          </select>
-          <button
-            type="submit"
-            style={{
-              padding: "7px 12px",
-              borderRadius: "8px",
-              background: "linear-gradient(135deg, #1c352a, #2d5040)",
-              color: "#fffbf5",
-              fontSize: "15px",
-              fontWeight: 600,
-              border: "none",
-              cursor: "pointer",
-              boxShadow: "0 2px 6px rgba(28,53,42,0.2)"
-            }}
-          >
-            🔍 Search
+          <button type="submit" className="h-10 rounded-lg bg-emerald-800 px-5 text-sm font-semibold text-white transition hover:bg-emerald-700 active:scale-[0.98]">
+            Search
           </button>
         </form>
+
+        {err ? (
+          <p className="px-4 py-3 text-sm text-red-600" role="alert">
+            {err}
+          </p>
+        ) : null}
+
+        {data && data.items.length === 0 ? (
+          <div className="px-6 py-16 text-center">
+            <p className="text-base font-semibold text-stone-900 dark:text-white">No registrations found</p>
+            <p className="mt-1.5 text-sm text-stone-500 dark:text-stone-400">
+              Paid and unpaid course and event checkouts are listed here. They are kept out of Orders and Shipments.
+            </p>
+          </div>
+        ) : !err ? (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[960px] border-collapse">
+              <thead className="bg-stone-50 dark:bg-white/[0.03]">
+                <tr>
+                  {["Participant", "Course / Event", "People", "Registered", "Order", "Amount", "Status"].map((h) => (
+                    <th key={h} className={th}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-stone-100 dark:divide-white/5">
+                {!data
+                  ? [0, 1, 2, 3, 4].map((i) => (
+                      <tr key={i}>
+                        {[40, 48, 8, 24, 28, 16, 20].map((w, j) => (
+                          <td key={j} className={td}>
+                            <span className="block h-3.5 animate-pulse rounded bg-stone-200 dark:bg-white/10" style={{ width: w * 4 }} />
+                          </td>
+                        ))}
+                      </tr>
+                    ))
+                  : data.items.map((row) => {
+                      const name = row.user.name?.trim() || "";
+                      const owed =
+                        row.order?.payAtVenue &&
+                        row.order.paymentStatus === "PENDING" &&
+                        row.order.orderStatus !== "CANCELLED";
+                      return (
+                        <tr key={row.id} className="transition-colors hover:bg-stone-50 dark:hover:bg-white/[0.04]">
+                          <td className={td}>
+                            <div className="flex items-center gap-3">
+                              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200" aria-hidden>
+                                {initials(name || row.user.email)}
+                              </span>
+                              <div className="min-w-0">
+                                <p className="font-semibold text-stone-900 dark:text-white">{name || "—"}</p>
+                                <a href={`mailto:${row.user.email}`} className="block text-xs text-stone-500 hover:text-emerald-700 hover:underline dark:text-stone-400">
+                                  {row.user.email}
+                                </a>
+                                {row.user.phone ? <p className="text-xs text-stone-500 dark:text-stone-400">{row.user.phone}</p> : null}
+                              </div>
+                            </div>
+                          </td>
+                          <td className={td}>
+                            <Link
+                              href={row.kind === "event" ? `/event/${row.course.slug}` : `/course/${row.course.slug}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="line-clamp-2 min-w-[11rem] max-w-[18rem] hover:text-emerald-700 hover:underline"
+                            >
+                              {row.course.title}
+                            </Link>
+                          </td>
+                          <td className={`${td} tabular-nums`}>{row.quantity ?? 1}</td>
+                          <td className={`${td} whitespace-nowrap text-stone-500 dark:text-stone-400`}>{formatWhen(row.enrolledAt)}</td>
+                          <td className={td}>
+                            {row.order ? (
+                              <Link href={`/admin/orders/${row.order.id}`} className="whitespace-nowrap font-medium text-emerald-700 hover:underline dark:text-emerald-300">
+                                {row.order.orderNumber}
+                              </Link>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className={`${td} whitespace-nowrap`}>
+                            {row.order ? (
+                              <>
+                                <p className="font-semibold tabular-nums text-stone-900 dark:text-white">
+                                  {formatMinorFromPaise(row.order.grandTotalInPaise, row.order.currency)}
+                                </p>
+                                <p className="mt-0.5 text-xs text-stone-500 dark:text-stone-400">
+                                  {row.order.payAtVenue && row.order.paymentStatus === "PENDING"
+                                    ? "Unpaid, at venue"
+                                    : row.order.payAtVenue
+                                      ? "Paid at venue"
+                                      : row.order.paymentStatus.charAt(0) + row.order.paymentStatus.slice(1).toLowerCase().replaceAll("_", " ")}
+                                </p>
+                              </>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className={td}>
+                            <div className="flex flex-col items-start gap-2">
+                              {owed ? (
+                                <Pill tone="amber">To collect</Pill>
+                              ) : row.status === "ACTIVE" || row.order?.paymentStatus === "CAPTURED" ? (
+                                <Pill tone="green">{row.status === "ACTIVE" ? "Enrolled" : row.status.replaceAll("_", " ")}</Pill>
+                              ) : (
+                                <Pill tone="red">{row.status.replaceAll("_", " ")}</Pill>
+                              )}
+                              {owed ? (
+                                <div className="flex flex-wrap gap-1.5">
+                                  {(["CASH", "UPI"] as const).map((method) => (
+                                    <button
+                                      key={method}
+                                      type="button"
+                                      onClick={() => void markPaid(row.order!.id, row.user.name || row.user.email, method)}
+                                      className="min-h-[36px] whitespace-nowrap rounded-lg border border-emerald-800 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-800 hover:text-white dark:border-emerald-400 dark:text-emerald-300"
+                                    >
+                                      Paid {method === "UPI" ? "UPI" : "cash"}
+                                    </button>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+              </tbody>
+            </table>
+          </div>
+        ) : null}
       </div>
 
-      {err ? (
-        <p style={{ color: "#dc2626", fontSize: "13px" }} role="alert">
-          {err}
-        </p>
-      ) : null}
-
       {data ? (
-        <>
-          <p style={{ fontSize: "13px", color: "var(--admin-text-muted, #8a7060)", fontWeight: 500 }}>
-            {data.pagination.total.toLocaleString("en-IN")} registration
-            {data.pagination.total === 1 ? "" : "s"}
-            {courseId || eventId ? (
-              <>
-                {" "}
-                for{" "}
-                <strong style={{ color: "var(--admin-text, #2c2420)" }}>
-                  {courseId
-                    ? courses.find((c) => c.id === courseId)?.title ?? "selected course"
-                    : events.find((ev) => ev.id === eventId)?.title ?? "selected event"}
-                </strong>
-              </>
-            ) : null}
-          </p>
-
-          {data.items.length === 0 ? (
-            <div
-              style={{
-                background: "var(--admin-card-bg, #faf9f7)",
-                borderRadius: "14px",
-                border: "1px solid var(--admin-card-border, #e8e2d9)",
-                padding: "60px 40px",
-                textAlign: "center"
-              }}
-            >
-              <div style={{ fontSize: "48px", marginBottom: "12px" }}>🎓</div>
-              <p style={{ fontSize: "15px", fontWeight: 700, color: "var(--admin-text, #2c2420)" }}>No registrations found</p>
-              <p style={{ color: "var(--admin-text-muted, #8a7060)", fontSize: "13px", marginTop: "8px" }}>
-                Paid and unpaid course and event checkouts are listed here. They are kept out of Orders and Shipments.
-              </p>
-            </div>
-          ) : (
-            <div style={{ ...card, overflowX: "auto" }}>
-              <table style={{ width: "100%", borderCollapse: "collapse", minWidth: "920px" }}>
-                <thead>
-                  <tr style={{ borderBottom: "2px solid #f0ece6" }}>
-                    {["Participant", "Course / Event", "Qty", "Registered", "Order", "Paid", "Status"].map((h) => (
-                      <th key={h} style={thSt}>
-                        {h}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.items.map((row) => (
-                    <tr
-                      key={row.id}
-                      onMouseEnter={(e) => {
-                        (e.currentTarget as HTMLElement).style.background = "var(--admin-row-hover, #faf5ec)";
-                      }}
-                      onMouseLeave={(e) => {
-                        (e.currentTarget as HTMLElement).style.background = "";
-                      }}
-                    >
-                      <td style={tdSt}>
-                        <p style={{ fontWeight: 700, color: "var(--admin-text, #2c2420)", margin: 0 }}>
-                          {row.user.name?.trim() || "—"}
-                        </p>
-                        <p style={{ margin: "4px 0 0", fontSize: "12px", color: "var(--admin-text-muted, #8a7060)" }}>
-                          <a href={`mailto:${row.user.email}`} style={{ color: "#b98a3e" }}>
-                            {row.user.email}
-                          </a>
-                        </p>
-                        {row.user.phone ? (
-                          <p style={{ margin: "2px 0 0", fontSize: "12px", color: "var(--admin-text-muted, #8a7060)" }}>
-                            {row.user.phone}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td style={tdSt}>
-                        <Link
-                          href={row.kind === "event" ? `/event/${row.course.slug}` : `/course/${row.course.slug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          style={{ fontWeight: 600, color: "var(--admin-text, #2c2420)", textDecoration: "none" }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.color = "#b98a3e";
-                            e.currentTarget.style.textDecoration = "underline";
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.color = "var(--admin-text, #2c2420)";
-                            e.currentTarget.style.textDecoration = "none";
-                          }}
-                        >
-                          {row.course.title}
-                        </Link>
-                      </td>
-                      <td style={{ ...tdSt, fontVariantNumeric: "tabular-nums" }}>{row.quantity ?? 1}</td>
-                      <td style={{ ...tdSt, fontSize: "12px", color: "var(--admin-text-muted, #8a7060)", whiteSpace: "nowrap" }}>
-                        {formatWhen(row.enrolledAt)}
-                      </td>
-                      <td style={tdSt}>
-                        {row.order ? (
-                          <Link
-                            href={`/admin/orders/${row.order.id}`}
-                            style={{
-                              fontFamily: "'JetBrains Mono', ui-monospace, monospace",
-                              fontSize: "12px",
-                              color: "#b98a3e",
-                              textDecoration: "none"
-                            }}
-                          >
-                            {row.order.orderNumber}
-                          </Link>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td style={{ ...tdSt, whiteSpace: "nowrap", color: "var(--admin-text, #2c2420)", fontWeight: 600 }}>
-                        {row.order ? (
-                          <>
-                            <div>{formatMinorFromPaise(row.order.grandTotalInPaise, row.order.currency)}</div>
-                            <div style={{ marginTop: "4px", fontSize: "11px", fontWeight: 700, color: "var(--admin-text-muted, #8a7060)" }}>
-                              {row.order.payAtVenue && row.order.paymentStatus === "PENDING"
-                                ? "UNPAID - AT VENUE"
-                                : row.order.payAtVenue
-                                  ? "PAID AT VENUE"
-                                  : row.order.paymentStatus.replaceAll("_", " ")}
-                            </div>
-                            {row.order.payAtVenue &&
-                            row.order.paymentStatus === "PENDING" &&
-                            row.order.orderStatus !== "CANCELLED" ? (
-                              <div style={{ marginTop: "8px", display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "6px" }}>
-                                {(["CASH", "UPI"] as const).map((method) => (
-                                  <button
-                                    key={method}
-                                    type="button"
-                                    onClick={() =>
-                                      void markPaid(row.order!.id, row.user.name || row.user.email, method)
-                                    }
-                                    style={{
-                                      minHeight: "36px",
-                                      padding: "4px 12px",
-                                      borderRadius: "999px",
-                                      border: "1px solid #1c352a",
-                                      background: "#1c352a",
-                                      color: "#faf5ec",
-                                      fontSize: "12px",
-                                      fontWeight: 700,
-                                      cursor: "pointer"
-                                    }}
-                                  >
-                                    Paid {method === "UPI" ? "UPI" : "cash"}
-                                  </button>
-                                ))}
-                              </div>
-                            ) : null}
-                          </>
-                        ) : (
-                          "—"
-                        )}
-                      </td>
-                      <td style={tdSt}>
-                        <span
-                          style={
-                            row.status === "ACTIVE" || row.order?.paymentStatus === "CAPTURED"
-                              ? {
-                                  display: "inline-block",
-                                  padding: "3px 10px",
-                                  borderRadius: "999px",
-                                  fontSize: "11px",
-                                  fontWeight: 700,
-                                  background: "#f0fdf4",
-                                  color: "#166534",
-                                  border: "1px solid rgba(34,197,94,0.2)"
-                                }
-                              : {
-                                  display: "inline-block",
-                                  padding: "3px 10px",
-                                  borderRadius: "999px",
-                                  fontSize: "11px",
-                                  fontWeight: 700,
-                                  background: "#fef2f2",
-                                  color: "#dc2626",
-                                  border: "1px solid rgba(220,38,38,0.2)"
-                                }
-                          }
-                        >
-                          {row.status === "ACTIVE"
-                            ? "● ENROLLED"
-                            : `● ${row.status.replaceAll("_", " ")}`}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <AdminPagination
-            page={page}
-            totalPages={data.pagination.totalPages}
-            total={data.pagination.total}
-            itemLabel="payments"
-            onPrev={() => setPage((p) => Math.max(1, p - 1))}
-            onNext={() => setPage((p) => Math.min(data.pagination.totalPages, p + 1))}
-          />
-        </>
-      ) : !err ? (
-        <div
-          style={{
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            color: "var(--admin-text-muted, #8a7060)",
-            padding: "40px 16px",
-            justifyContent: "center"
-          }}
-          role="status"
-        >
-          <span style={{ fontSize: "22px" }}>🎓</span>
-          <span style={{ fontSize: "14px" }}>Loading enrollments…</span>
-        </div>
+        <AdminPagination
+          page={page}
+          totalPages={data.pagination.totalPages}
+          total={data.pagination.total}
+          itemLabel="payments"
+          onPrev={() => setPage((p) => Math.max(1, p - 1))}
+          onNext={() => setPage((p) => Math.min(data.pagination.totalPages, p + 1))}
+        />
       ) : null}
     </div>
   );
