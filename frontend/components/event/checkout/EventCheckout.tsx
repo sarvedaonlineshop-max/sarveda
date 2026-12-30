@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarDays, Check, Clock, Lock, MapPin, Minus, Plus, Ticket, Wallet } from "lucide-react";
+import { ArrowLeft, CalendarDays, Check, Clock, Lock, MapPin, Ticket, Wallet } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,6 +34,7 @@ import { formatMinorFromPaise } from "@/lib/money";
 import { playPaymentSuccessChime, unlockPaymentSuccessAudio } from "@/lib/payment-success-chime";
 
 import styles from "./EventCheckout.module.css";
+import { PeopleCounter } from "./PeopleCounter";
 
 const NOT_PAID =
   "The payment was not completed. Your details are still here, so you can try again. If money left your account, please do not pay again and message us on WhatsApp.";
@@ -288,15 +289,14 @@ export function EventCheckout({ event, initialPeople }: { event: EventDetail; in
     }
   };
 
-  const step = (delta: number) => setPeople((n) => Math.min(EVENT_CHECKOUT_MAX_PEOPLE, Math.max(1, n + delta)));
-  const stepper = "flex h-12 w-12 items-center justify-center rounded-full bg-[#ffd98a] text-[#4a1410] transition hover:bg-[#ffe29a] disabled:opacity-40";
   const label = "mb-1.5 block text-[15px] font-semibold text-brand-ink";
 
   return (
     <div className="bg-brand-cream px-4 pb-24 pt-6 sm:px-6 md:pt-10">
       <PaymentConfirmOverlay open={confirming} mode={method} />
       <div className="mx-auto max-w-5xl">
-        <Link href={eventHref} className="inline-flex min-h-[44px] items-center text-[15px] text-[#8a5a14] underline-offset-4 hover:underline">
+        <Link href={eventHref} className="group inline-flex min-h-[44px] items-center gap-2 text-[15px] font-medium text-[#8a5a14] underline-offset-4 hover:underline">
+          <ArrowLeft className="h-4 w-4 transition-transform group-hover:-translate-x-1" aria-hidden />
           Back to the event
         </Link>
 
@@ -331,6 +331,18 @@ export function EventCheckout({ event, initialPeople }: { event: EventDetail; in
                 </ul>
               </div>
             </div>
+            {content.notes.length ? (
+              <ul className="relative mt-6 space-y-3 border-t border-[#ffd98a]/30 pt-5 text-[15px] leading-relaxed text-white/90">
+                {content.notes.map((note, i) => (
+                  <li key={i} className="flex gap-3">
+                    <svg viewBox="0 0 24 24" className="mt-1.5 h-3 w-3 shrink-0 text-[#ffd98a]" fill="currentColor" aria-hidden>
+                      <path d="M12 1l3 8 8 3-8 3-3 8-3-8-8-3 8-3z" />
+                    </svg>
+                    <span>{note}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </section>
 
           <div className="rounded-b-3xl border border-t-0 border-brand-gold/40 bg-brand-ivory px-5 py-8 sm:px-9 lg:rounded-r-3xl lg:rounded-bl-none lg:border-l-0 lg:border-t">
@@ -346,24 +358,16 @@ export function EventCheckout({ event, initialPeople }: { event: EventDetail; in
               <form onSubmit={(e) => void submit(e)} noValidate className="space-y-6">
                 <div>
                   <h2 className={`font-serif text-3xl font-semibold ${royal ? "text-[#4a1410]" : "text-brand-forest"}`}>Book your place</h2>
-                  <p className="mt-1.5 text-base text-brand-muted">Just your name and mobile number. No address needed.</p>
                 </div>
 
-                <div className={`flex items-center justify-between gap-4 rounded-2xl bg-gradient-to-br px-5 py-4 text-white ${royal ? "from-[#6e1d12] to-[#3a100c]" : "from-brand-forest to-brand-night"}`} role="group" aria-label="How many people">
-                  <div>
-                    <p className="text-base font-semibold text-[#ffe7b0]">People</p>
-                    <p className="mt-0.5 text-sm text-white/80">{money(unit)} each</p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button type="button" aria-label="Fewer people" disabled={people <= 1 || busy} onClick={() => step(-1)} className={stepper}>
-                      <Minus className="h-5 w-5" strokeWidth={3} aria-hidden />
-                    </button>
-                    <span className="w-11 text-center font-serif text-3xl font-bold lining-nums tabular-nums" aria-live="polite">{people}</span>
-                    <button type="button" aria-label="More people" disabled={people >= EVENT_CHECKOUT_MAX_PEOPLE || busy} onClick={() => step(1)} className={stepper}>
-                      <Plus className="h-5 w-5" strokeWidth={3} aria-hidden />
-                    </button>
-                  </div>
-                </div>
+                <PeopleCounter
+                  people={people}
+                  max={EVENT_CHECKOUT_MAX_PEOPLE}
+                  disabled={busy}
+                  total={money(unit * people)}
+                  royal={royal}
+                  onChange={setPeople}
+                />
 
                 <div>
                   <label htmlFor="guest-name" className={label}>Your name</label>

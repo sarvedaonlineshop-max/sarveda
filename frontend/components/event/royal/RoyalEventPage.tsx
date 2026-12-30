@@ -12,6 +12,7 @@ import { Breadcrumbs } from "@/components/product/Breadcrumbs";
 import { usePricingZone } from "@/hooks/usePricingZone";
 import { coursePriceForZone } from "@/lib/course-price";
 import { COMPANY_WAREHOUSE_MAPS_URL } from "@/lib/company";
+import { eventCheckoutHref } from "@/lib/event-checkout";
 import { royalContentOf } from "@/lib/event-royal";
 import type { EventDetail } from "@/lib/event-types";
 import { resolveMediaUrl } from "@/lib/media-cdn";
@@ -41,12 +42,15 @@ function formatWhen(start: Date) {
   };
 }
 
-/** Phone-only reserve button that stays on screen until the booking card is visible. */
-function FloatingReserve({ price }: { price: string }) {
+/** Phone-only reserve button. Hides while an enquiry card, if the page has one, is on screen. */
+function FloatingReserve({ href, label }: { href: string; label: string }) {
   const [show, setShow] = useState(false);
   useEffect(() => {
     const target = document.getElementById("register");
-    if (!target) return;
+    if (!target) {
+      setShow(true);
+      return;
+    }
     const observer = new IntersectionObserver(([entry]) => setShow(!entry.isIntersecting));
     observer.observe(target);
     return () => observer.disconnect();
@@ -59,10 +63,9 @@ function FloatingReserve({ price }: { price: string }) {
 
   if (!show) return null;
   return createPortal(
-    <a href="#register" className={`${styles.goldButton} ${styles.floating} md:hidden`}>
-      <span className="text-[15px] font-bold">Reserve spot</span>
-      <span className="text-xs font-semibold opacity-80">{price}</span>
-    </a>,
+    <Link href={href} className={`${styles.goldButton} ${styles.floating} text-[17px] font-bold md:hidden`}>
+      {label}
+    </Link>,
     document.body
   );
 }
@@ -213,6 +216,10 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
         ? COMPANY_WAREHOUSE_MAPS_URL
         : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(venue)}`;
   const priceLabel = event.priceInPaise > 0 ? `${price.amountLabel} only` : "Free entry";
+  // Paid events go straight to checkout. Only enquiry and past events keep the card below.
+  const bookable = !ended && event.priceInPaise > 0 && event.enrollmentMode !== "ENQUIRY";
+  const reserveHref = bookable ? eventCheckoutHref(event.slug) : "#register";
+  const reserveLabel = event.priceInPaise > 0 ? `Reserve Spot @${priceLabel}` : "Reserve Spot";
   const photos = content.photos.map((p) => resolveMediaUrl(p)).filter((p): p is string => Boolean(p));
   const video = resolveMediaUrl(content.promoVideoUrl);
   // The video takes the place of the two side photos.
@@ -308,13 +315,13 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
             </div>,
             <Countdown key="c" target={event.startDate} />,
             !ended && (
-              <a
+              <Link
                 key="a"
-                href="#register"
-                className={`${styles.goldButton} mt-10 hidden min-h-[60px] items-center justify-center rounded-full px-9 text-base font-bold uppercase tracking-[0.1em] md:inline-flex sm:px-12`}
+                href={reserveHref}
+                className={`${styles.goldButton} mt-10 hidden min-h-[60px] items-center justify-center rounded-full px-9 text-lg font-bold md:inline-flex sm:px-12`}
               >
-                Reserve your place · {priceLabel}
-              </a>
+                {reserveLabel}
+              </Link>
             )
           ]
             .filter(Boolean)
@@ -435,6 +442,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
         </section>
       ) : null}
 
+      {bookable ? null : (
       <section id="register" className="page-shell scroll-mt-40 py-16 md:py-24">
         <Reveal>
           <div className="mx-auto max-w-xl rounded-3xl border border-brand-gold/50 bg-brand-ivory p-2 shadow-card-hover">
@@ -463,6 +471,7 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
           </div>
         </Reveal>
       </section>
+      )}
 
       {content.closingTitle || content.closingText ? (
         <section className="page-shell pb-16 text-center md:pb-24">
@@ -472,11 +481,19 @@ export function RoyalEventPage({ event }: { event: EventDetail }) {
               {content.closingTitle}
             </p>
             <p className="mt-4 font-serif text-xl italic text-brand-ink md:text-2xl">{content.closingText}</p>
+            {bookable ? (
+              <Link
+                href={reserveHref}
+                className={`${styles.goldButton} mt-9 hidden min-h-[60px] items-center justify-center rounded-full px-12 text-lg font-bold md:inline-flex`}
+              >
+                {reserveLabel}
+              </Link>
+            ) : null}
           </Reveal>
         </section>
       ) : null}
 
-      {ended ? null : <FloatingReserve price={priceLabel} />}
+      {ended ? null : <FloatingReserve href={reserveHref} label={reserveLabel} />}
 
       <p className="pb-12 text-center text-base">
         <Link href="/events" className="text-brand-gold underline-offset-4 hover:underline">

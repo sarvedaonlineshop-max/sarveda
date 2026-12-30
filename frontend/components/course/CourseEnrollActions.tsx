@@ -13,7 +13,6 @@ import type { EnrollableItem } from "@/lib/enrollable";
 import { eventCheckoutHref } from "@/lib/event-checkout";
 import { absoluteUrl } from "@/lib/site";
 import { useEnquiryAntiSpam } from "@/components/enquiries/useEnquiryAntiSpam";
-import { SeatPicker } from "@/components/course/SeatPicker";
 import { COURSE_BATCH_EVENT, readCourseBatch, type CourseBatchChoice } from "@/lib/course-batch";
 
 type Props = {
@@ -209,15 +208,7 @@ export function CourseEnrollActions({
             <p className="mb-3 text-sm text-stone-600">Choose a date from the schedule to enroll.</p>
           ) : null}
 
-          {showPay && pathPrefix === "event" && embedded ? (
-            <SeatPicker
-              seats={seats}
-              max={eventSeatMax}
-              disabled={loading}
-              total={zone === "IN" ? `₹${((course.priceInPaise * seats) / 100).toLocaleString("en-IN")}` : null}
-              onChange={setSeats}
-            />
-          ) : showPay && pathPrefix === "event" ? (
+          {showPay && pathPrefix === "event" ? (
             <div className={`flex items-center gap-3 pb-4 ${embedded ? "justify-center" : "pt-4"}`}>
               <span className="text-sm font-medium text-stone-700">People</span>
               <div className="inline-flex items-center rounded-full border border-stone-300 bg-white">
