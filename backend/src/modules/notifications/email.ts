@@ -1,3 +1,4 @@
+import { isGuestEmail } from "../events/event-guest";
 import { loadEventRegistration } from "../events/registration";
 import { isUnpaidVenueOrder } from "../events/pay-at-venue";
 import nodemailer from "nodemailer";
@@ -62,6 +63,10 @@ export async function sendMail(
   text?: string,
   replyToEmail?: string
 ): Promise<void> {
+  if (isGuestEmail(to)) {
+    logger.info("send_mail_skipped_guest", { subject });
+    return;
+  }
   const config = resolveEmailSmtpConfig();
   if (!config) {
     throw new Error("Email SMTP not configured");
@@ -912,7 +917,8 @@ export async function sendEventRegistrationEmail(orderId: string): Promise<void>
       payments: { select: { rawPayload: true } }
     }
   });
-  if (!order) return;
+  // Name-and-mobile registrations are confirmed on WhatsApp only.
+  if (!order || isGuestEmail(order.email)) return;
 
   const eventItem = order.items.find(
     (item) => item.digitalOffer?.kind === "EVENT" || item.skuSnapshot.startsWith("EVENT-")

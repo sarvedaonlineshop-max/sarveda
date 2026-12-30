@@ -436,7 +436,7 @@ export function BottomNav() {
         </div>
       ) : null}
 
-      {pathname === "/cart" || pathname?.startsWith("/checkout") ? null : (
+      {pathname === "/cart" || pathname === "/event-checkout" || pathname?.startsWith("/checkout") ? null : (
         <Link
           href="/cart"
           aria-label={`Open cart, ${itemCount} items`}

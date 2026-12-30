@@ -34,7 +34,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const onProductPage = pathname?.startsWith("/product/") ?? false;
   const isHomePage = pathname === "/";
   const isCartPage = pathname === "/cart";
-  const isCheckoutPage = pathname === "/checkout" || (pathname?.startsWith("/checkout/") ?? false);
+  const isCheckoutPage = pathname === "/checkout" || pathname === "/event-checkout" || (pathname?.startsWith("/checkout/") ?? false);
   const isStorePage = isShopBrowsePath(pathname);
   const hasCartItems = itemCount > 0 || items.length > 0;
   const pdpCartRail = onProductPage && hasCartItems;
@@ -46,7 +46,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
     pathname?.startsWith("/login") ||
     pathname?.startsWith("/signup");
   const hideFloatingSubscribe = onProductPage || isCartPage || isCheckoutPage || isStorePage;
-  const hideWhatsAppOnMobile = isStorePage;
+  const hideWhatsAppOnMobile = isStorePage || pathname === "/event-checkout";
 
   if (chromeless) {
     return <>{children}</>;

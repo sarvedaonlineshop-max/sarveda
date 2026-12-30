@@ -67,7 +67,12 @@ export type OrderPublic = {
   paymentProvider?: string | null;
   isCod?: boolean;
   payAtVenue?: boolean;
+  /** Booked through the event checkout, which leaves the cart alone. */
+  eventCheckout?: boolean;
+  /** No real email on the order: confirmations go to WhatsApp. */
+  guestEmail?: boolean;
   registration?: {
+    slug: string;
     title: string;
     startDate: string;
     endDate: string | null;

@@ -35,11 +35,11 @@ function PayPalReturnInner() {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ paypalOrderId: token })
         });
-        const json = (await res.json()) as { success?: boolean; data?: { captured?: boolean; pending?: boolean }; error?: string };
+        const json = (await res.json()) as { success?: boolean; data?: { captured?: boolean; pending?: boolean; eventCheckout?: boolean }; error?: string };
         if (res.ok && json.success && json.data?.pending) {
           const held = loadPendingCheckout();
           clearPendingCheckout();
-          await clearCartAfterPayment();
+          if (!json.data.eventCheckout) await clearCartAfterPayment();
           const q = new URLSearchParams({
             orderNumber: orderNumber || held?.orderNumber || "",
             email: search.get("email")?.trim() || held?.email || "",
@@ -57,7 +57,7 @@ function PayPalReturnInner() {
           pending?.email ||
           "";
         clearPendingCheckout();
-        await clearCartAfterPayment();
+        if (!json.data.eventCheckout) await clearCartAfterPayment();
         setStatus("ok");
         const q = new URLSearchParams({
           orderNumber: orderNumber || pending?.orderNumber || "",

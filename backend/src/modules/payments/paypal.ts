@@ -119,6 +119,7 @@ export async function capturePayPalOrder(paypalOrderId: string): Promise<{
   /** PayPal accepted the payment but the money has not cleared. */
   pending?: boolean;
   paymentId?: string;
+  orderId?: string;
 }> {
   const token = await paypalAccessToken();
   const res = await fetch(`${paypalBase()}/v2/checkout/orders/${paypalOrderId}/capture`, {
@@ -164,13 +165,13 @@ export async function capturePayPalOrder(paypalOrderId: string): Promise<{
   if (capture?.status !== "COMPLETED" || !capture.id) {
     const { holdPayPalPayment } = await import("./paypal.hold");
     const held = await holdPayPalPayment(payment.id, capture?.id, capture?.status_details?.reason);
-    return { captured: false, pending: held, paymentId: payment.id };
+    return { captured: false, pending: held, paymentId: payment.id, orderId: payment.orderId };
   }
 
   const { completePayPalPaidOrder } = await import("./paypal.complete");
   await completePayPalPaidOrder(payment.id, capture.id);
 
-  return { captured: true, paymentId: payment.id };
+  return { captured: true, paymentId: payment.id, orderId: payment.orderId };
 }
 
 export async function getPayPalAccessToken(): Promise<string> {

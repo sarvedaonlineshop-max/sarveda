@@ -1,3 +1,4 @@
+import { isEventCheckoutOrder, isGuestEmail } from "../events/event-guest";
 import { loadEventRegistration } from "../events/registration";
 import { isPayAtVenuePayment, isUnpaidVenueOrder } from "../events/pay-at-venue";
 import type { NextFunction, Request, Response } from "express";
@@ -106,6 +107,8 @@ function serializePublicOrderView(order: {
     paymentProvider,
     isCod,
     payAtVenue: (order.payments ?? []).some(isPayAtVenuePayment),
+    eventCheckout: isEventCheckoutOrder(order),
+    guestEmail: isGuestEmail(order.email),
     subtotalInPaise: order.subtotalInPaise,
     discountInPaise: order.discountInPaise,
     shippingInPaise: order.shippingInPaise,

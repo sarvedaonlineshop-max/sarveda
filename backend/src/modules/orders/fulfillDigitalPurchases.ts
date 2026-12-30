@@ -1,6 +1,7 @@
 import { prisma } from "../../config/db";
 import { logger } from "../../config/logger";
 import { isDigitalSku } from "../../utils/digitalCart";
+import { isGuestEmail } from "../events/event-guest";
 
 /** After payment: create Enrollment / Booking records for course & event lines. */
 export async function fulfillDigitalPurchases(orderId: string): Promise<void> {
@@ -30,7 +31,9 @@ export async function fulfillDigitalPurchases(orderId: string): Promise<void> {
         })
       )?.fullName?.trim() || null;
     const phoneRaw = order.phone?.trim() || null;
-    let phone: string | null = phoneRaw;
+    // A stand-in account must not be reachable by mobile sign-in, or its fake email
+    // would be filled into the shop checkout. The number stays on the order.
+    let phone: string | null = isGuestEmail(email) ? null : phoneRaw;
     if (phone) {
       const phoneTaken = await prisma.user.findFirst({
         where: { phone, deletedAt: null },

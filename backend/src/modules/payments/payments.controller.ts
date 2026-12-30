@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from "express";
 
-import { clearCartForRequest } from "../cart/cart.service";
+import { clearCartAfterGatewayPayment } from "../cart/cart.service";
 import { capturePayPalOrder } from "./paypal";
 import { verifyPayment } from "./razorpay";
 import { completePaidOrder } from "./razorpay.verify";
@@ -24,7 +24,7 @@ export async function verifyRazorpay(req: Request, res: Response, next: NextFunc
     }
 
     const { orderNumber } = await completePaidOrder(body.razorpay_order_id, body.razorpay_payment_id);
-    await clearCartForRequest(req);
+    await clearCartAfterGatewayPayment(req, { orderNumber });
 
     res.json({
       success: true,
@@ -76,10 +76,12 @@ export async function capturePayPal(req: Request, res: Response, next: NextFunct
       return;
     }
     const result = await capturePayPalOrder(paypalOrderId);
-    if (result.captured || result.pending) {
-      await clearCartForRequest(req);
-    }
-    res.json({ success: true, data: result });
+    const { orderId, ...data } = result;
+    const cleared =
+      (result.captured || result.pending) && orderId
+        ? await clearCartAfterGatewayPayment(req, { id: orderId })
+        : null;
+    res.json({ success: true, data: { ...data, eventCheckout: cleared?.eventCheckout ?? false } });
   } catch (err) {
     next(err);
   }

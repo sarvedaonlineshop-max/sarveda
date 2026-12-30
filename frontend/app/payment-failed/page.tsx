@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 
 import { PaymentFailMark } from "@/components/orders/PaymentFailMark";
 import { fetchPublicOrder, type PublicOrderSummary } from "@/lib/checkout-api";
+import { eventCheckoutHref } from "@/lib/event-checkout";
 import { formatMinorFromPaise } from "@/lib/money";
 import { clearPendingCheckout } from "@/lib/pending-checkout";
 import {
@@ -47,12 +48,20 @@ function PaymentFailedContent() {
 
   const stillPayable = summary?.status === "PENDING_PAYMENT";
   const expired = summary?.status === "CANCELLED";
-  const tryAgainHref = expired
+  const eventHref =
+    summary?.eventCheckout && summary.registration
+      ? eventCheckoutHref(summary.registration.slug, summary.registration.people)
+      : null;
+  const tryAgainHref = eventHref ?? (expired
     ? `/order/cancelled?${new URLSearchParams({ orderNumber, email }).toString()}`
-    : checkoutResume;
+    : checkoutResume);
   const complaintHref = paymentComplaintHref({ orderNumber, email, outcome });
-  const title = expired ? "Payment session expired" : copy.title;
-  const body = expired
+  const title = expired && !eventHref ? "Payment session expired" : copy.title;
+  const body = eventHref && copy.tryAgain
+    ? outcome === "failed"
+      ? "The payment did not go through. If your bank shows a deduction, it should come back in 5 to 10 days. You can try again to book your place."
+      : "Your place is not booked yet, and you have not been charged. You can try again whenever you are ready."
+    : expired
     ? "This order is no longer payable. Try again starts a new checkout that rechecks price, stock, shipping and currency. The previous payment session cannot be reused."
     : stillPayable && copy.tryAgain
       ? `${copy.body} Your order is still reserved — you can try the same or another available payment method before the 15-minute window ends.`
@@ -102,10 +111,10 @@ function PaymentFailedContent() {
             }}
             className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-brand-forest px-4 text-sm font-semibold text-brand-cream hover:bg-brand-night"
           >
-            {expired ? "Start a new checkout" : "Try payment again"}
+            {eventHref ? "Book your place" : expired ? "Start a new checkout" : "Try payment again"}
           </Link>
         ) : null}
-        {copy.tryAgain || expired ? (
+        {(copy.tryAgain || expired) && !eventHref ? (
         <Link
           href={checkoutFresh}
           onClick={() => {

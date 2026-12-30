@@ -3,6 +3,7 @@ import type { DigitalAccessStatus, Prisma } from "@prisma/client";
 import { prisma } from "../../config/db";
 import { isAccountingSalesPostingEnabled } from "../accounting/accounting-flag";
 import { postOrderPaidByIdentifier } from "../accounting/order-paid-posting.service";
+import { isGuestEmail } from "../events/event-guest";
 import { isPayAtVenuePayment } from "../events/pay-at-venue";
 import { ensureOrderInvoicePdf } from "../invoices/invoice.service";
 import { logger } from "../../config/logger";
@@ -193,7 +194,7 @@ export async function listCourseEnrollments(params: ListEnrollmentsParams) {
         enrolledAt: (access?.createdAt ?? row.placedAt ?? row.createdAt).toISOString(),
         user: {
           id: person?.id ?? row.id,
-          email: person?.email ?? row.email,
+          email: isGuestEmail(person?.email ?? row.email) ? "" : person?.email ?? row.email,
           name: person?.name ?? null,
           phone: person?.phone ?? row.phone ?? null
         },

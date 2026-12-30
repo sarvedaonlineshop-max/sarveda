@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 
 import type { Request } from "express";
 
+import { isEventCheckoutOrder } from "../events/event-guest";
 import { prisma } from "../../config/db";
 import { clearAbandonedCartEmailDedup } from "../../jobs/abandonedNotificationJob";
 import {
@@ -755,9 +756,10 @@ export async function clearCartForRequest(req: Request): Promise<void> {
 export async function clearCartForOrder(orderId: string): Promise<void> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
-    select: { customerId: true }
+    select: { customerId: true, addresses: { select: { type: true, line1: true } } }
   });
-  if (!order?.customerId) return;
+  // Event registrations never came from the cart, so shop items in it must stay.
+  if (!order?.customerId || isEventCheckoutOrder(order)) return;
   const cart = await prisma.cart.findUnique({ where: { userId: order.customerId } });
   if (!cart) return;
   await prisma.cartItem.deleteMany({ where: { cartId: cart.id } });
@@ -765,4 +767,18 @@ export async function clearCartForOrder(orderId: string): Promise<void> {
     where: { id: cart.id },
     data: { couponCode: null, abandonedEmailSentAt: null }
   });
+}
+
+/** Clear the visitor's cart after a gateway payment, unless it was an event registration. */
+export async function clearCartAfterGatewayPayment(
+  req: Request,
+  where: { orderNumber: string } | { id: string }
+): Promise<{ eventCheckout: boolean }> {
+  const order = await prisma.order.findUnique({
+    where,
+    select: { addresses: { select: { type: true, line1: true } } }
+  });
+  const eventCheckout = order ? isEventCheckoutOrder(order) : false;
+  if (!eventCheckout) await clearCartForRequest(req);
+  return { eventCheckout };
 }

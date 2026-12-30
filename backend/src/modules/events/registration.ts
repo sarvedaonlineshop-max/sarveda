@@ -1,6 +1,7 @@
 import { prisma } from "../../config/db";
 
 export type EventRegistration = {
+  slug: string;
   title: string;
   startDate: Date;
   endDate: Date | null;
@@ -50,6 +51,7 @@ export async function loadEventRegistration(orderId: string): Promise<EventRegis
   >;
   const mapUrl = text(royal.mapUrl);
   return {
+    slug: event.slug,
     title: event.title,
     startDate: event.startDate,
     endDate: event.endDate,

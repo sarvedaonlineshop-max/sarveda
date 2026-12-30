@@ -154,6 +154,8 @@ export type PublicOrderSummary = {
   grandTotalInPaise: number;
   currency: string;
   email: string;
+  eventCheckout?: boolean;
+  registration?: { slug: string; people: number } | null;
 };
 
 export async function fetchPublicOrder(

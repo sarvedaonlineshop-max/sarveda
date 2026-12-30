@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 
 import { clearCartAfterPayment } from "@/lib/clear-cart-after-payment";
 import { trackPurchase } from "@/lib/analytics";
+import { eventCheckoutHref } from "@/lib/event-checkout";
 import { DEFAULT_DISPLAY_GST_RATE, extractGst } from "@/lib/gst";
 import { formatMinorFromPaise } from "@/lib/money";
 import { publicOrderParcels } from "@/lib/order-display";
@@ -99,7 +100,7 @@ function ConfirmedInner() {
           (o.paymentStatus === "CAPTURED" || o.status === "PAID" || o.isCod)
         ) {
           setCartCleared(true);
-          await clearCartAfterPayment();
+          if (!o.eventCheckout) await clearCartAfterPayment();
         }
         const paid = o.paymentStatus === "CAPTURED" || o.status === "PAID" || o.isCod;
         if (
@@ -164,8 +165,13 @@ function ConfirmedInner() {
   const paid = order.paymentStatus === "CAPTURED" || order.status === "PAID";
   const pendingPayment = order.status === "PENDING_PAYMENT" && !paid && !isCod;
   const cancelledUnpaid = order.status === "CANCELLED" && !paid && !isCod;
-  const checkoutResumeHref = `/checkout?${new URLSearchParams({ orderNumber: order.orderNumber, email }).toString()}`;
-  const reorderHref = orderCancelledPageUrl(order.orderNumber, email);
+  const eventHref =
+    order.eventCheckout && order.registration
+      ? eventCheckoutHref(order.registration.slug, order.registration.people)
+      : null;
+  const checkoutResumeHref =
+    eventHref ?? `/checkout?${new URLSearchParams({ orderNumber: order.orderNumber, email }).toString()}`;
+  const reorderHref = eventHref ?? orderCancelledPageUrl(order.orderNumber, email);
   const isIndia = order.currency === "INR" || addr?.country === "IN";
   const merchandiseAfterDiscount = Math.max(0, order.subtotalInPaise - (order.discountInPaise ?? 0));
   const { gstInPaise } = extractGst(merchandiseAfterDiscount, DEFAULT_DISPLAY_GST_RATE);

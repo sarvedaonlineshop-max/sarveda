@@ -2,6 +2,7 @@ import type Stripe from "stripe";
 
 import { prisma } from "../../config/db";
 import { logger } from "../../config/logger";
+import { EVENT_CHECKOUT_LINE1, isGuestEmail } from "../events/event-guest";
 import { requireStripeClient } from "./stripe.client";
 import { buildSarvedaCheckoutMetadata } from "./stripe.ids";
 
@@ -41,7 +42,8 @@ export function buildStripeCheckoutSessionCreateParams(
   return {
     mode: "payment",
     customer: opts.customerId,
-    billing_address_collection: "auto",
+    // Event registrations carry no address, but Stripe needs one for payments from abroad.
+    billing_address_collection: input.shippingAddress.line1 === EVENT_CHECKOUT_LINE1 ? "required" : "auto",
     success_url: `${siteUrl()}/order/confirmed?orderNumber=${encodeURIComponent(input.orderNumber)}&email=${encodeURIComponent(email)}&stripe=1`,
     cancel_url: `${siteUrl()}/payment-failed?${new URLSearchParams({
       orderNumber: input.orderNumber,
@@ -78,16 +80,21 @@ export async function createStripeCheckoutSession(
   const country = addr.country.toUpperCase().slice(0, 2);
 
   const customer = await stripe.customers.create({
-    email,
+    // A stand-in address would be shown to the guest, so let Stripe ask for the real one.
+    ...(isGuestEmail(email) ? {} : { email }),
     name: addr.fullName,
-    address: {
-      line1: addr.line1,
-      line2: addr.line2 ?? undefined,
-      city: addr.city,
-      state: addr.state,
-      postal_code: addr.postalCode,
-      country
-    },
+    ...(addr.line1 === EVENT_CHECKOUT_LINE1
+      ? {}
+      : {
+          address: {
+            line1: addr.line1,
+            line2: addr.line2 ?? undefined,
+            city: addr.city,
+            state: addr.state,
+            postal_code: addr.postalCode,
+            country
+          }
+        }),
     phone: addr.phone ?? undefined
   });
 

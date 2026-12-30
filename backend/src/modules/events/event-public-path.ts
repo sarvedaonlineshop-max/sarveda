@@ -15,6 +15,7 @@ const RESERVED_PUBLIC_PATHS = new Set(
     "course",
     "courses",
     "event",
+    "event-checkout",
     "events",
     "forgot-password",
     "insights",

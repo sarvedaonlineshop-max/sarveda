@@ -1,3 +1,4 @@
+import { isGuestEmail } from "../events/event-guest";
 import { isUnpaidVenueOrder } from "../events/pay-at-venue";
 import { prisma } from "../../config/db";
 import { downloadPdfFromS3, s3KeyFromStoredUrl, uploadPdf } from "../../config/s3";
@@ -75,7 +76,7 @@ export function buildInvoiceInputFromOrder(
     orderNumber: order.orderNumber,
     currency: order.currency,
     issuedAt: order.placedAt ?? order.createdAt,
-    buyerEmail: order.email,
+    buyerEmail: isGuestEmail(order.email) ? order.phone : order.email,
     shippingAddress,
     items: lines,
     subtotalInPaise: order.subtotalInPaise,

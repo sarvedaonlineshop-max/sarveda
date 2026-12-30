@@ -250,13 +250,13 @@ export default function AdminEnrollmentsPage() {
                           <td className={td}>
                             <div className="flex items-center gap-3">
                               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-xs font-bold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-200" aria-hidden>
-                                {initials(name || row.user.email)}
+                                {initials(name || row.user.email || "Guest")}
                               </span>
                               <div className="min-w-0">
                                 <p className="font-semibold text-stone-900 dark:text-white">{name || "—"}</p>
-                                <a href={`mailto:${row.user.email}`} className="block text-xs text-stone-500 hover:text-emerald-700 hover:underline dark:text-stone-400">
+                                {row.user.email ? <a href={`mailto:${row.user.email}`} className="block text-xs text-stone-500 hover:text-emerald-700 hover:underline dark:text-stone-400">
                                   {row.user.email}
-                                </a>
+                                </a> : null}
                                 {row.user.phone ? <p className="text-xs text-stone-500 dark:text-stone-400">{row.user.phone}</p> : null}
                               </div>
                             </div>
@@ -315,7 +315,7 @@ export default function AdminEnrollmentsPage() {
                                     <button
                                       key={method}
                                       type="button"
-                                      onClick={() => void markPaid(row.order!.id, row.user.name || row.user.email, method)}
+                                      onClick={() => void markPaid(row.order!.id, row.user.name || row.user.email || row.user.phone || "this guest", method)}
                                       className="min-h-[36px] whitespace-nowrap rounded-lg border border-emerald-800 px-2.5 text-xs font-semibold text-emerald-800 transition hover:bg-emerald-800 hover:text-white dark:border-emerald-400 dark:text-emerald-300"
                                     >
                                       Paid {method === "UPI" ? "UPI" : "cash"}

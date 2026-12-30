@@ -4,12 +4,13 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
-import { cartAddDigital, cartGet } from "@/lib/cart-api";
+import { cartAddDigital } from "@/lib/cart-api";
 import { submitCourseEnquiry } from "@/lib/course-enquiry";
 import { buildCourseEnquiryMessage, buildEnquiryWhatsAppUrl } from "@/lib/enquiry";
 import { coursePriceForZone } from "@/lib/course-price";
 import { usePricingZone } from "@/hooks/usePricingZone";
 import type { EnrollableItem } from "@/lib/enrollable";
+import { eventCheckoutHref } from "@/lib/event-checkout";
 import { absoluteUrl } from "@/lib/site";
 import { useEnquiryAntiSpam } from "@/components/enquiries/useEnquiryAntiSpam";
 import { SeatPicker } from "@/components/course/SeatPicker";
@@ -72,24 +73,6 @@ export function CourseEnrollActions({
     const base = buildCourseEnquiryMessage(course.title);
     setEnquiryMessage(batchLabel ? `${base} I want to enroll for ${batchLabel}.` : base);
   }, [course.title, batchLabel, pathPrefix]);
-  useEffect(() => {
-    if (pathPrefix !== "event") return;
-    let cancelled = false;
-    void cartGet()
-      .then((cart) => {
-        if (cancelled) return;
-        const line = cart.items.find(
-          (item) => item.variantLabel === "Event" && item.productSlug === course.slug
-        );
-        if (line && line.quantity >= 1) setSeats((n) => (n === 1 ? Math.min(eventSeatMax, line.quantity) : n));
-      })
-      .catch(() => {
-        /* Cart is optional before the first Register Now. */
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [course.slug, pathPrefix]);
   const showPay =
     !registrationClosed &&
     (course.enrollmentMode === "CHECKOUT" || course.enrollmentMode === "BOTH") &&
@@ -99,6 +82,12 @@ export function CourseEnrollActions({
     (course.enrollmentMode === "ENQUIRY" || course.enrollmentMode === "BOTH" || !showPay);
 
   const pay = async () => {
+    // Events have their own short checkout and never go through the cart.
+    if (pathPrefix === "event") {
+      setLoading(true);
+      router.push(eventCheckoutHref(course.slug, seats));
+      return;
+    }
     if (batchRequired && !readCourseBatch(course.slug)) {
       setError("Choose a date from the schedule before enrolling.");
       document.getElementById("course-enroll-schedule")?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -121,9 +110,8 @@ export function CourseEnrollActions({
       if (!prepRes.ok || !digitalOfferId) {
         throw new Error(prepJson.error || "prepare-checkout failed");
       }
-      const quantity = pathPrefix === "event" ? seats : 1;
       try {
-        await cartAddDigital(digitalOfferId, quantity);
+        await cartAddDigital(digitalOfferId, 1);
       } catch (err) {
         const message = err instanceof Error ? err.message : "";
         if (!/limited to quantity 1/i.test(message)) throw err;
@@ -331,11 +319,6 @@ export function CourseEnrollActions({
 
           {error ? <p className="mt-3 text-sm text-red-700">{error}</p> : null}
 
-          {showPay && pathPrefix !== "course" ? (
-            <p className="mt-3 text-xs text-stone-500">
-              Sign in before checkout to see your course or event under Profile → Courses & events.
-            </p>
-          ) : null}
         </>
       )}
     </div>

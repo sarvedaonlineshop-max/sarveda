@@ -118,8 +118,17 @@ export function EventRegistrationConfirmed({
       </div>
 
       <p className="mt-5 text-center text-sm text-brand-muted">
-        Show this reference at the entrance. A confirmation has been sent to{" "}
-        <span className="font-medium text-brand-ink">{order.email}</span>.
+        {order.guestEmail ? (
+          <>
+            Show this reference at the entrance. Please take a screenshot. We are also sending it on WhatsApp to{" "}
+            <span className="font-medium text-brand-ink">{order.shippingAddress?.phone}</span>.
+          </>
+        ) : (
+          <>
+            Show this reference at the entrance. A confirmation has been sent to{" "}
+            <span className="font-medium text-brand-ink">{order.email}</span>.
+          </>
+        )}
       </p>
 
       <div className="mt-6 flex flex-wrap justify-center gap-3">
