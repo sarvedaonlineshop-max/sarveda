@@ -6,6 +6,7 @@ import { prisma } from "../../config/db";
 import { isEmailSmtpConfigured, resolveEmailSmtpConfig } from "../../config/email";
 import { enqueueEmail } from "../../jobs/emailQueue";
 import { logger } from "../../config/logger";
+import { getRedisConnection } from "../../config/redisConnection";
 import {
   resolveCustomerWhatsApp,
   resolveSupportContactEmail
@@ -994,27 +995,77 @@ export function notifyEventRegistration(orderId: string): void {
     });
 }
 
+const ORDER_EMAIL_DEDUPE_TTL_SEC = 30 * 24 * 60 * 60;
+
+/** Shipped is per parcel (AWB) and refunds are per refund; every other event is once per order. */
+function orderEmailDedupeSuffix(
+  event: OrderEmailEvent,
+  opts?: OrderEmailNotifyOpts
+): string | undefined {
+  if (event === "order_shipped") return opts?.awb?.trim() || undefined;
+  if (event === "refund_initiated") {
+    if (opts?.refundId) return opts.refundId;
+    if (opts?.refundAmountInPaise != null) return `amt-${opts.refundAmountInPaise}`;
+  }
+  return undefined;
+}
+
+/**
+ * BullMQ rejects a custom job id containing ":" unless it has exactly three parts,
+ * so the suffix is joined with "-" and stripped of colons.
+ */
+export function orderEmailJobId(
+  orderId: string,
+  event: OrderEmailEvent,
+  opts?: OrderEmailNotifyOpts
+): string {
+  const suffix = orderEmailDedupeSuffix(event, opts)?.replace(/:/g, "-");
+  return `order-email:${orderId}:${event}${suffix ? `-${suffix}` : ""}`;
+}
+
+async function enqueueOrderEmail(
+  orderId: string,
+  event: OrderEmailEvent,
+  opts?: OrderEmailNotifyOpts
+): Promise<void> {
+  const jobId = orderEmailJobId(orderId, event, opts);
+  // Finished jobs are forgotten after a day, but the carrier's SHIPPED status can arrive
+  // days after the label notice, so remember these sends for longer than the queue does.
+  const redis = orderEmailDedupeSuffix(event, opts) ? getRedisConnection() : null;
+  const claimKey = `email-notify:${jobId}`;
+  if (redis) {
+    const claimed = await redis.set(claimKey, "1", "EX", ORDER_EMAIL_DEDUPE_TTL_SEC, "NX");
+    if (claimed !== "OK") {
+      logger.info("order_email_skipped_dedupe", { orderId, event });
+      return;
+    }
+    // Gateway webhooks report the same refund by amount only; claim that key as well so
+    // the webhook does not repeat an email already sent under the refund id.
+    if (event === "refund_initiated" && opts?.refundId && opts.refundAmountInPaise != null) {
+      const amountOnly = { refundAmountInPaise: opts.refundAmountInPaise };
+      const amountKey = `email-notify:${orderEmailJobId(orderId, event, amountOnly)}`;
+      await redis.set(amountKey, "1", "EX", ORDER_EMAIL_DEDUPE_TTL_SEC);
+    }
+  }
+  try {
+    await enqueueEmail({ type: "order_email", orderId, event, opts }, jobId);
+  } catch (err) {
+    if (redis) await redis.del(claimKey).catch(() => undefined);
+    throw err;
+  }
+}
+
 export function notifyOrderEmail(
   orderId: string,
   event: OrderEmailEvent,
   opts?: OrderEmailNotifyOpts
 ): void {
-  const dedupeKey =
-    event === "refund_initiated" && opts?.refundId
-      ? `order-email:${orderId}:${event}:${opts.refundId}`
-      : event === "refund_initiated" && opts?.refundAmountInPaise != null
-        ? `order-email:${orderId}:${event}:amt:${opts.refundAmountInPaise}`
-        : // Per parcel: a multi-label order ships one notice per AWB, but label create and the
-          // later carrier SHIPPED status for that same AWB still collapse into one email.
-          event === "order_shipped" && opts?.awb?.trim()
-          ? `order-email:${orderId}:${event}:${opts.awb.trim()}`
-          : `order-email:${orderId}:${event}`;
-
-  void enqueueEmail(
-    { type: "order_email", orderId, event, opts },
-    dedupeKey
-  ).catch((err) => {
-    logger.error("email_enqueue_failed", { orderId, event, err });
+  void enqueueOrderEmail(orderId, event, opts).catch((err) => {
+    logger.error("email_enqueue_failed", {
+      orderId,
+      event,
+      error: err instanceof Error ? err.message : String(err)
+    });
   });
 
   // Same shopper events as email → WhatsApp (Exotel). Complaints/tasks use sendMail only.

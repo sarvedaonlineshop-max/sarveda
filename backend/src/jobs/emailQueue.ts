@@ -10,6 +10,7 @@ export type OrderEmailJobOpts = {
   refundId?: string;
   caseNumber?: string | null;
   paymentProvider?: string | null;
+  awb?: string;
 };
 
 export type EmailJob =
